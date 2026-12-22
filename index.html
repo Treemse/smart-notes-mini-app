@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#120e20" />
+  <title>Умный конспектор</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root{--bg:var(--tg-theme-bg-color,#f4f6fb);--card:var(--tg-theme-secondary-bg-color,#fff);--text:var(--tg-theme-text-color,#18202a);--muted:var(--tg-theme-hint-color,#7d8794);--accent:var(--tg-theme-button-color,#2aabee);--line:rgba(125,135,148,.18);--danger:#e25555}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input{font:inherit}button{border:0;cursor:pointer}.app{max-width:680px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(88px + env(safe-area-inset-bottom))}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.top h1{font-size:25px;margin:0}.hello{color:var(--muted);font-size:13px;margin-top:3px}.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font-weight:700}.tab{display:none}.tab.active{display:block}.card{background:var(--card);border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 2px 12px rgba(0,0,0,.04)}.card h2,.card h3{margin:0 0 8px}.muted{color:var(--muted)}.drop{border:1.5px dashed var(--accent);text-align:center;padding:24px 12px;border-radius:16px;background:color-mix(in srgb,var(--accent) 8%,transparent)}.drop input{display:none}.primary,.secondary,.danger{border-radius:13px;padding:12px 16px;font-weight:650}.primary{background:var(--accent);color:#fff;width:100%;margin-top:12px}.secondary{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}.danger{background:#ffe9e9;color:var(--danger)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.file-name{margin:10px 0;color:var(--muted);word-break:break-word}.status{min-height:22px;color:var(--muted);margin:10px 0}.summary{white-space:pre-wrap}.terms{display:flex;gap:7px;flex-wrap:wrap}.term{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent);padding:5px 9px;border-radius:99px}.flashcard{min-height:125px;perspective:700px;cursor:pointer;margin:10px 0}.flash-inner{position:relative;min-height:125px;transition:transform .45s;transform-style:preserve-3d}.flashcard.flipped .flash-inner{transform:rotateY(180deg)}.flash-front,.flash-back{position:absolute;inset:0;padding:16px;border-radius:15px;backface-visibility:hidden;background:var(--bg);border:1px solid var(--line)}.flash-back{transform:rotateY(180deg);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.flash-label{font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:700}.bottom{position:fixed;z-index:5;bottom:0;left:0;right:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;justify-content:center;padding:8px max(8px,calc((100vw - 680px)/2)) calc(8px + env(safe-area-inset-bottom))}.nav{flex:1;max-width:220px;background:transparent;color:var(--muted);padding:7px 4px;font-size:12px}.nav.active{color:var(--accent);font-weight:700}.nav span{display:block;font-size:21px;line-height:24px}.price{font-size:28px;font-weight:800}.empty{text-align:center;padding:30px 8px}.note-title{font-size:17px;font-weight:700}.note-date{font-size:12px;color:var(--muted)}.hidden{display:none!important}
+  .drop{display:block;cursor:pointer}.flash-inner{display:grid}.flash-front,.flash-back{position:relative;grid-area:1/1}.card{overflow-wrap:anywhere}.row button{font-size:14px;padding:10px}textarea{font:inherit}button.flashcard{width:100%;padding:0;text-align:left;background:none;color:inherit}
+ :root{--bg:#120e20;--card:#211936;--text:#fcf9ff;--muted:#c0b5d5;--accent:#e1ff39;--line:#46385f;color-scheme:dark}
+body{background:radial-gradient(ellipse at 90% 0,#452679,transparent 440px),var(--bg);min-height:100vh}
+.top h1{font-size:21px;letter-spacing:-.7px}.avatar{background:#a777ff;color:#160e29}
+.primary{color:#191229;min-height:52px;font-size:16px}.card{border:1px solid var(--line);border-radius:23px}
+.bottom{background:#1b142cef}.nav span{font-size:24px}.nav{font-weight:600}
+button,.drop{transition:transform .18s,opacity .18s}button:active,.drop:active{transform:scale(.96)}
+button:disabled,.busy .drop{opacity:.5;cursor:default}
+.sources{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+.sources>*{background:#342651;color:white;border:1px solid #554179;border-radius:16px;padding:15px 3px;text-align:center;font-weight:600}
+svg{display:block;width:25px;height:25px;margin:0 auto 7px;stroke:#c6a2ff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.quota{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);margin:18px 4px}
+.quota span{margin-right:auto}.quota i{width:26px;height:7px;background:#54416c;border-radius:8px}.quota .on{background:var(--accent)}
+.small{font-size:13px;color:var(--muted)}.status:empty,.file-name:empty{display:none}
+#clearText{background:none;color:#cab0ff;padding:5px}.pro{background:linear-gradient(130deg,#6535b7,#34175c);border-color:#9668ef}
+.pro h2{color:var(--accent);font-size:32px}.tab.active{animation:appear .24s ease-out}
+@keyframes appear{from{opacity:0;transform:translateY(7px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top"><div><h1>Умный конспектор</h1><div class="hello" id="hello">Ваш помощник для учебы</div></div><div class="avatar" id="avatar">У</div></header>
+  <section id="create" class="tab active">
+<div class="quota"><span id="remaining"></span><i></i><i></i></div>
+<div class="card" id="editor"><h2>Новый конспект</h2>
+<div class="sources">
+<label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4"/></svg>PDF<input id="pdfInput" type="file" accept="application/pdf"></label>
+<label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4 M7 6v12 M12 2v20 M17 6v12 M21 10v4"/></svg>Аудио<input id="audioInput" type="file" accept="audio/*"></label>
+<button id="recordBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4"/></svg>Голос</button></div>
+<div class="small">Аудио до 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</div>
+<div class="file-name" id="fileName"></div>
+<div class="row" style="justify-content:space-between;margin-top:16px"><label for="sourceText">Текст лекции</label><button id="clearText">Очистить</button></div>
+
+
+<textarea id="sourceText" rows="6" placeholder="Вставьте текст или выберите источник выше…" style="width:100%;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);resize:vertical"></textarea>
+      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button>
+    </div><div id="result"></div>
+  </section>
+  <section id="notes" class="tab"><h2>Мои конспекты</h2><div id="notesList"></div></section>
+<section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки и ключевые термины</p></div><div class="card pro"><h2>PRO</h2><div class="price">249 ₽ <small>/ мес.</small></div><p>Безлимитные конспекты и экспорт в TXT</p><button class="primary" id="buyBtn">Купить PRO</button><p>Скоро. Оплата пока отключена.</p></div><p class="small">Пока идёт тестирование, экспорт доступен всем.</p></section>
+</main><nav class="bottom"><button class="nav active" data-tab="create"><span>⊕</span>Создать</button><button class="nav" data-tab="notes"><span>▤</span>Мои конспекты</button><button class="nav" data-tab="plans"><span>◇</span>Тарифы</button></nav>
+<script type="module">
+  const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+  function theme(){
+    const light=tg?.colorScheme==='light'&&tg.initData
+    document.body.style.background=light?'var(--tg-theme-bg-color,#f3efff)':''
+    document.querySelector('.top').style.color=light?'var(--tg-theme-text-color,#20152e)':''
+    document.querySelectorAll('.hello,.quota,.tab>h2,.tab>.small,#notesList>p').forEach(el=>el.style.color=light?'var(--tg-theme-text-color,#20152e)':'')
+  }
+  theme()
+  tg?.onEvent('themeChanged',theme)
+  document.querySelectorAll('.drop').forEach(l=>l.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();l.querySelector('input').click()}})
+  function quota(){
+    const left=Math.max(0,2-used(new Date().toDateString(),read()))
+    $('remaining').textContent='Сегодня осталось '+left+' из 2'
+    document.querySelectorAll('.quota i').forEach((x,i)=>x.classList.toggle('on',i<left))
+  }
+  const user=tg?.initDataUnsafe?.user; if(user){hello.textContent=`Привет, ${user.first_name}!`;avatar.textContent=(user.first_name[0]||'У').toUpperCase()}
+  const stop=new Set('и в во не что он на я с со как а то все она так его но да ты к у же вы за бы по только ее мне было вот от меня еще нет о из ему теперь когда даже ну вдруг ли если уже или ни быть был него до вас нибудь опять уж вам ведь там потом себя ничего ей может они тут где есть надо ней для мы тебя их чем была сам чтобы без будто чего раз тоже себе под пода это этот эта эти'.split(' '));
+  const status=document.getElementById("status");const $=id=>document.getElementById(id); let pdfText='';
+  function sentences(t){return (t.replace(/\s+/g,' ').match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[]).map(x=>x.trim()).filter(x=>x.length>5)}
+  function summarize(t){const ss=sentences(t), words=t.toLowerCase().replace(/[^а-яёa-z0-9\s]/gi,' ').split(/\s+/).filter(w=>w.length>3&&!stop.has(w));const freq={};words.forEach(w=>freq[w]=(freq[w]||0)+1);const terms=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>x[0]);const scored=ss.map((s,i)=>({s,i,score:s.toLowerCase().split(/\s+/).reduce((n,w)=>n+(freq[w.replace(/[^а-яёa-z]/gi,'')]||0),0)})).sort((a,b)=>b.score-a.score).slice(0,7).sort((a,b)=>a.i-b.i).map(x=>x.s);const cards=[]
+  // Вопросы по определениям и задания с пропущенным словом.
+  for(const line of scored){
+    const def=line.match(/^(.{2,55}?)\s+(?:[—–-]\s*(?:это\s+)?|это\s+)(.{8,})$/i)
+    if(def){cards.push({q:'Что такое «'+def[1]+'»?',a:def[2]});continue}
+    const term=terms.find(t=>line.toLowerCase().split(/[^а-яёa-z0-9]+/i).includes(t))
+    if(term)cards.push({q:'Вставьте слово. '+line.replace(new RegExp('(?<![а-яёa-z0-9])'+term+'(?![а-яёa-z0-9])','gi'),'____'),a:term})
+  }
+  return {summary:scored.join(' '),terms,cards}}
+  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;fileName.textContent=`Выбран файл: ${f.name}`;status.textContent='Извлекаю текст из PDF…';try{const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str).join(' ')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;status.textContent=`Готово: ${pdf.numPages} стр.`}catch(e){status.textContent='Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
+  // Модель работает в отдельном потоке. Звук остаётся на устройстве.
+  function speechWorker(){
+    let model
+    self.onmessage=async({data})=>{
+      try{
+        if(!model){
+          const {env,pipeline}=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js')
+          env.allowLocalModels=false
+          env.backends.onnx.wasm.numThreads=1
+          env.backends.onnx.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/'
+          model=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{
+            quantized:true,progress_callback:p=>{
+              if(p.status==='progress'&&p.total>1000000)postMessage({msg:'Загрузка части модели · '+Math.round(p.progress)+'%'})
+            }
+          })
+        }
+        postMessage({msg:'Распознаю речь на устройстве… Это может занять несколько минут.'})
+        const r=await model(data,{language:'russian',task:'transcribe',chunk_length_s:30,stride_length_s:5})
+        postMessage({text:r.text.trim()})
+      }catch{postMessage({error:true})}
+    }
+  }
+  const micIcon=recordBtn.innerHTML
+  let worker,rec,timer
+  function lock(busy){
+    for(const el of [pdfInput,audioInput,recordBtn,clearText,makeBtn,sourceText])el.disabled=busy
+    $('stopJob').hidden=!busy
+    $('editor').classList.toggle('busy',busy)
+  }
+  function finish(msg){
+    lock(false)
+    status.textContent=msg
+  }
+  function cancelAudio(msg){
+    worker?.terminate()
+    worker=null
+    finish(msg)
+  }
+  $('stopJob').onclick=()=>cancelAudio('Распознавание отменено.')
+  async function transcribe(file){
+    lock(true)
+    $('stopJob').hidden=true
+    status.textContent='Подготавливаю звук…'
+    try{
+      if(file.size>50000000)return finish('Выберите файл до 50 МБ.')
+      const ctx=new OfflineAudioContext(1,1,16000)
+      const decoded=await ctx.decodeAudioData(await file.arrayBuffer())
+      if(decoded.duration>601)return finish('Разделите запись на фрагменты до 10 минут.')
+      const pcm=new Float32Array(decoded.length)
+      for(let c=0;c<decoded.numberOfChannels;c++){
+        const samples=decoded.getChannelData(c)
+        for(let i=0;i<pcm.length;i++)pcm[i]+=samples[i]/decoded.numberOfChannels
+      }
+      if(!pcm.some(x=>Math.abs(x)>0.001))return finish('Запись слишком тихая. Проверьте микрофон.')
+      status.textContent='Запускаю Whisper… При первом запуске нужен интернет.'
+      $('stopJob').hidden=false
+      const fail=()=>cancelAudio('Не удалось запустить распознавание. Проверьте интернет, закройте лишние вкладки или попробуйте короткий файл.')
+      if(!worker){
+        const url=URL.createObjectURL(new Blob(['('+speechWorker.toString()+')()'],{type:'text/javascript'}))
+        worker=new Worker(url,{type:'module'})
+        URL.revokeObjectURL(url)
+        worker.onerror=fail
+        worker.onmessage=({data})=>{
+          if(data.error)return fail()
+          if(data.msg){status.textContent=data.msg;return}
+          if(!data.text)return finish('Речь не обнаружена.')
+          sourceText.value=[sourceText.value.trim(),data.text].filter(Boolean).join('\n')
+          finish('Текст добавлен. Проверьте расшифровку перед созданием конспекта.')
+        }
+      }
+      worker.postMessage(pcm,[pcm.buffer])
+    }catch{cancelAudio('Не удалось обработать запись. Попробуйте короткий MP3 или WAV в современном браузере.')}
+  }
+  audioInput.onchange=()=>{
+    const file=audioInput.files[0]
+    if(!file)return
+    audioInput.value=''
+    fileName.textContent=file.name
+    transcribe(file)
+  }
+  recordBtn.onclick=async()=>{
+    if(rec){if(rec.state==='recording')rec.stop();return}
+    lock(true)
+    $('stopJob').hidden=true
+    let stream
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true})
+      rec=new MediaRecorder(stream)
+      const parts=[],start=Date.now()
+      let failed=false
+      rec.ondataavailable=e=>parts.push(e.data)
+      rec.onerror=()=>{failed=true}
+      rec.onstop=()=>{
+        clearInterval(timer)
+        stream.getTracks().forEach(t=>t.stop())
+        const file=new Blob(parts,{type:rec.mimeType})
+        rec=null
+        recordBtn.innerHTML=micIcon
+        if(failed)return finish('Запись прервалась. Попробуйте ещё раз.')
+        fileName.textContent='Запись с микрофона'
+        transcribe(file)
+      }
+      rec.start()
+      recordBtn.disabled=false
+      recordBtn.textContent='Стоп'
+      status.textContent='Идёт запись…'
+      timer=setInterval(()=>{
+        const sec=Math.floor((Date.now()-start)/1000)
+        status.textContent='Запись · '+sec+' с из 600'
+        if(sec>=600&&rec.state==='recording')rec.stop()
+      },1000)
+    }catch{
+      stream?.getTracks().forEach(t=>t.stop())
+      rec=null
+      finish('Микрофон недоступен. Проверьте разрешение или выберите аудиофайл.')
+    }
+  }
+  clearText.onclick=()=>{sourceText.value=pdfInput.value=fileName.textContent=status.textContent=''}
+
+
+  const read=()=>JSON.parse(localStorage.smartNotes||'[]')
+  const titleOf=n=>n.title||'Конспект от '+n.date
+  function save(list){
+    try{localStorage.smartNotes=JSON.stringify(list);renderNotes();return true}
+    catch{alert('Не удалось сохранить изменения. Проверьте свободное место.');return false}
+  }
+  function used(day,list){
+    const counter=JSON.parse(localStorage.smartUsage||'{}')
+    return Math.max(counter.day===day?counter.count:0,list.filter(n=>n.day===day).length)
+  }
+  makeBtn.onclick=()=>{
+    const input=sourceText.value.trim(),day=new Date().toDateString(),list=read(),count=used(day,list)
+    if(input.length<80)return status.textContent='Нужно минимум 80 символов текста.'
+    if(count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
+    const data=summarize(input)
+    if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
+    const n={id:Date.now(),date:new Date().toLocaleString('ru-RU'),day,...data}
+    if(!save([n,...list]))return
+    localStorage.smartUsage=JSON.stringify({day,count:count+1})
+    quota()
+    status.textContent='Сохранено. Осталось сегодня — '+(1-count)
+    renderNote(n)
+  }
+  function exportNote(n){
+    const content=[titleOf(n),n.date,n.summary,'Термины — '+n.terms.join(', '),...n.cards.map(c=>'Вопрос — '+c.q+'\nОтвет — '+c.a)].join('\n\n')
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/plain;charset=utf-8'}))
+    link.download=titleOf(n).replace(/[^а-яёa-z0-9 _-]/gi,'_')+'.txt'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
+  function renderNote(n){result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><button class="secondary" id="download">Скачать TXT</button><h2 style="margin-top:16px">Краткая выжимка</h2><div class="summary">${escapeHtml(n.summary)}</div><h3 style="margin-top:18px">Ключевые термины</h3><div class="terms">${n.terms.map(x=>`<span class="term">${escapeHtml(x)}</span>`).join('')}</div><h3 style="margin-top:18px">Карточки</h3>${n.cards.map(c=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button>`).join('')}</div>`;result.dataset.id=n.id;$('download').onclick=()=>exportNote(n);result.scrollIntoView()}
+  function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
+  function renderNotes(){
+    const list=read()
+    notesList.innerHTML=list.length?'':'<p>Пока нет конспектов. Начните на вкладке «Создать».</p>'
+    for(const n of list){
+      const box=document.createElement('article')
+      box.className='card'
+      box.innerHTML='<h3>'+escapeHtml(titleOf(n))+'</h3><p class="muted">'+escapeHtml(n.terms.slice(0,4).join(' · '))+'</p><div class="row"></div>'
+      function action(label,fn,style='secondary'){
+        const b=document.createElement('button')
+        b.className=style;b.textContent=label;b.onclick=fn;box.lastChild.append(b)
+      }
+      action('Открыть',()=>{showTab('create');renderNote(n)})
+      action('Скачать TXT',()=>exportNote(n))
+      action('Переименовать',()=>{
+        const name=prompt('Название конспекта',titleOf(n))?.trim()
+        if(!name)return
+        const fresh=read(),item=fresh.find(x=>x.id===n.id)
+        if(!item)return renderNotes()
+        item.title=name.slice(0,100)
+        if(save(fresh)&&result.dataset.id==n.id)renderNote(item)
+      })
+      action('Удалить',()=>{
+        if(!confirm('Удалить «'+titleOf(n)+'» без возможности восстановления?'))return
+        const day=new Date().toDateString(),fresh=read()
+        localStorage.smartUsage=JSON.stringify({day,count:used(day,fresh)})
+        if(save(fresh.filter(x=>x.id!==n.id))&&result.dataset.id==n.id){result.replaceChildren();status.textContent=''}
+      },'danger')
+      notesList.append(box)
+    }
+  }
+  renderNotes()
+  quota()
+  setInterval(quota,60000)
+  function showTab(name){document.querySelectorAll('.nav,.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-tab="${name}"]`).classList.add('active');$(name).classList.add('active');if(name==='notes')renderNotes();if(name==='create')tg?.BackButton.hide();else tg?.BackButton.show()}
+  document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));tg?.BackButton.onClick(()=>showTab('create'));buyBtn.onclick=()=> (tg?.isVersionAtLeast('6.2')?tg.showAlert.bind(tg):alert)('Покупка PRO будет доступна в следующей версии.');
+</script></body></html>
