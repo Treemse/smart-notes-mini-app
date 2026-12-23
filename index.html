@@ -481,10 +481,12 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       const color=role==='meta'?'68657B':role==='body'?'20202B':'5534A5'
       return '<w:p><w:pPr>'+(role==='body'?'':'<w:keepNext/>')+'<w:spacing w:after="170" w:line="320" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'+(['body','meta'].includes(role)?'':'<w:b/>')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t>'+escapeHtml(text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,''))+'</w:t></w:r></w:p>'
     }).join('')
+    const signature='<w:p><w:pPr><w:spacing w:before="300"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="716D80"/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">Создано в </w:t></w:r><w:hyperlink xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="botLink"><w:r><w:rPr><w:color w:val="6146A4"/><w:sz w:val="18"/><w:u w:val="single"/></w:rPr><w:t>@ymkonspekt_bot</w:t></w:r></w:hyperlink></w:p>'
     return packWord({
+      'word/_rels/document.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="botLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://t.me/ymkonspekt_bot" TargetMode="External"/></Relationships>',
       '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
       '_rels/.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-      'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>'
+      'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+signature+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>'
     })
   }
   async function exportNote(n,button){
