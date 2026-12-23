@@ -42,6 +42,9 @@ svg{stroke:currentColor;width:22px;height:22px}
 details{margin-top:20px;text-align:center}summary{cursor:pointer}
 .pro{background:var(--card);border-color:var(--line)}.pro h2{font-size:24px}
 .nav{font-size:13px;padding:13px 0}.nav.active{color:var(--accent)}
+#findNote{width:100%;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:inherit;font-size:16px}
+#result h3,#restart{margin-top:18px}#progress{color:var(--muted)}#deck .row button{flex:1;min-height:44px}
+#deck [data-know]{background:var(--accent);color:var(--ink)}#result{scroll-margin:16px}
 </style>
 </head>
 <body>
@@ -63,8 +66,8 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
       <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
     </div><div id="result"></div>
   </section>
-  <section id="notes" class="tab"><h2>Мои конспекты</h2><div id="notesList"></div></section>
-<section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки и ключевые термины</p></div><div class="card pro"><h2>PRO</h2><div class="price">249 ₽ <small>/ мес.</small></div><p>Безлимитные конспекты и экспорт в TXT</p><button class="primary" id="buyBtn">Купить PRO</button><p>Скоро. Оплата пока отключена.</p></div><p class="small">Пока идёт тестирование, экспорт доступен всем.</p></section>
+  <section id="notes" class="tab"><h2>Мои конспекты</h2><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><div id="notesList"></div></section>
+<section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки и ключевые термины</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт TXT доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
 </main><nav class="bottom"><button class="nav active" data-tab="create">Создать</button><button class="nav" data-tab="notes">Мои конспекты</button><button class="nav" data-tab="plans">Тарифы</button></nav>
 <script type="module">
   const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
@@ -81,16 +84,45 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
   const user=tg?.initDataUnsafe?.user; if(user){hello.textContent=`Привет, ${user.first_name}!`;}
   const stop=new Set('и в во не что он на я с со как а то все она так его но да ты к у же вы за бы по только ее мне было вот от меня еще нет о из ему теперь когда даже ну вдруг ли если уже или ни быть был него до вас нибудь опять уж вам ведь там потом себя ничего ей может они тут где есть надо ней для мы тебя их чем была сам чтобы без будто чего раз тоже себе под пода это этот эта эти'.split(' '));
   const status=document.getElementById("status");const $=id=>document.getElementById(id); let pdfText='';
-  function sentences(t){return (t.replace(/\s+/g,' ').match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[]).map(x=>x.trim()).filter(x=>x.length>5)}
-  function summarize(t){const ss=sentences(t), words=t.toLowerCase().replace(/[^а-яёa-z0-9\s]/gi,' ').split(/\s+/).filter(w=>w.length>3&&!stop.has(w));const freq={};words.forEach(w=>freq[w]=(freq[w]||0)+1);const terms=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>x[0]);const scored=ss.map((s,i)=>({s,i,score:s.toLowerCase().split(/\s+/).reduce((n,w)=>n+(freq[w.replace(/[^а-яёa-z]/gi,'')]||0),0)})).sort((a,b)=>b.score-a.score).slice(0,7).sort((a,b)=>a.i-b.i).map(x=>x.s);const cards=[]
-  // Вопросы по определениям и задания с пропущенным словом.
-  for(const line of scored){
-    const def=line.match(/^(.{2,55}?)\s+(?:[—–-]\s*(?:это\s+)?|это\s+)(.{8,})$/i)
-    if(def){cards.push({q:'Что такое «'+def[1]+'»?',a:def[2]});continue}
-    const term=terms.find(t=>line.toLowerCase().split(/[^а-яёa-z0-9]+/i).includes(t))
-    if(term)cards.push({q:'Вставьте слово. '+line.replace(new RegExp('(?<![а-яёa-z0-9])'+term+'(?![а-яёa-z0-9])','gi'),'____'),a:term})
+  // Считаем частоту по основам слов, показываем исходные формы.
+  function summarize(t){
+    const ignored=new Set('который которая которое которые которых этого этой этих является являются также таким более очень между можно далее после потому например через тогда здесь каждый могут будет будут было могут нужно только однако всегда такой такие когда зачем почему году года годов лет один два могут прежде всего именно поэтому можно следует несколько обычно часто использовать позволяет происходит называют называется'.split(' '))
+    const key=w=>w.toLowerCase().replace(/ё/g,'е').replace(/^(.{4,}?)(иями|ами|ями|иями|ого|ому|ыми|ими|ах|ях|ов|ев|ам|ям|ом|ем|ой|ая|ые|ый|ий|ую|а|я|ы|и|у|е)$/,'$1')
+    const words=s=>(s.match(/[А-Яа-яЁёA-Za-z]+(?:-[А-Яа-яЁёA-Za-z]+)*/g)||[]).filter(w=>/^[А-ЯA-Z]{2,}$/.test(w)||w.length>3&&!stop.has(w.toLowerCase())&&!ignored.has(w.toLowerCase())&&!/(ется|ются|ится|утся|ать|ить|овать|ают|яют|али|или|енно)$/i.test(w))
+    const freq=new Map(), dates=new Set(),definitions=[],heads=[]
+    const lines=[...new Set((t.replace(/[ \t]+/g,' ').match(/(?:\d+\.\d+\.\d+|[^.!?\n]|\.(?=\d))+(?:[.!?]+|$|\n)/g)||[]).map(x=>x.trim()).filter(x=>x.length>5))]
+    const rows=lines.map((s,i)=>{
+      const def=s.match(/^([А-Яа-яЁёA-Za-z][\wа-яёА-ЯЁ -]{1,54}?)\s+(?:[—–-]\s*(?:это\s+)?|это\s+)(.{8,})$/i)
+      const ds=s.match(/(?<!\d)(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{4})?|(?:1[0-9]|20)\d{2}(?=\s*г|[–—-]))(?!\d)/gi)||[]
+      ds.forEach(d=>dates.add(d))
+      if(def){definitions.push(s);heads.push(def[1])}
+      const tokens=words(s)
+      for(const w of tokens){
+        const k=key(w),item=freq.get(k)||{word:w,count:0}
+        item.count++;freq.set(k,item)
+      }
+      return {s,i,def,ds,tokens}
+    })
+    const terms=[],seen=new Set()
+    for(const word of [...heads,...[...freq.values()].sort((a,b)=>b.count-a.count).map(x=>x.word)]){
+      if(!seen.has(key(word))){terms.push(word);seen.add(key(word))}
+      if(terms.length===10)break
+    }
+    for(const r of rows){
+      const unique=new Set(r.tokens.map(key))
+      r.score=[...unique].reduce((v,k)=>v+Math.log1p(freq.get(k).count),0)/Math.sqrt(1+r.tokens.length)+(r.def?3:0)+(r.ds.length?2:0)
+    }
+    const selected=rows.sort((a,b)=>b.score-a.score).slice(0,7).sort((a,b)=>a.i-b.i)
+    const cards=[]
+    for(const {s,def,ds,tokens} of selected){
+      if(def){cards.push({q:'Что такое «'+def[1]+'»?',a:def[2]});continue}
+      const w=ds[0]||tokens.sort((a,b)=>freq.get(key(b)).count-freq.get(key(a)).count)[0]
+      if(!w||s.length<=w.length+5)continue
+      const gap=new RegExp('(?<![а-яёa-z0-9])'+w.replace(/\./g,'\\.')+'(?![а-яёa-z0-9])','gi')
+      cards.push({q:(ds.length?'Какая дата пропущена? ':'Вставь слово. ')+s.replace(gap,'____'),a:w})
+    }
+    return {summary:selected.map(r=>r.s).join(' '),terms,cards,dates:[...dates].slice(0,12),definitions:definitions.slice(0,5)}
   }
-  return {summary:scored.join(' '),terms,cards}}
   pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;fileName.textContent=`Выбран файл: ${f.name}`;status.textContent='Извлекаю текст из PDF…';try{const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str).join(' ')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;status.textContent=`Готово: ${pdf.numPages} стр.`}catch(e){status.textContent='Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
   // Модель работает в отдельном потоке. Звук остаётся на устройстве.
   function speechWorker(){
@@ -228,7 +260,7 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
     if(count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
     const data=summarize(input)
     if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
-    const n={id:Date.now(),date:new Date().toLocaleString('ru-RU'),day,...data}
+    const n={id:Date.now(),title:data.terms.slice(0,2).join(' · ').slice(0,80),date:new Date().toLocaleString('ru-RU'),day,...data}
     if(!save([n,...list]))return
     localStorage.smartUsage=JSON.stringify({day,count:count+1})
     quota()
@@ -236,18 +268,55 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
     renderNote(n)
   }
   function exportNote(n){
-    const content=[titleOf(n),n.date,n.summary,'Термины — '+n.terms.join(', '),...n.cards.map(c=>'Вопрос — '+c.q+'\nОтвет — '+c.a)].join('\n\n')
+    const content=[titleOf(n),n.date,n.summary,...(n.definitions||[]),...(n.dates||[]),'Термины — '+n.terms.join(', '),...n.cards.map(c=>'Вопрос — '+c.q+'\nОтвет — '+c.a)].join('\n\n')
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/plain;charset=utf-8'}))
     link.download=titleOf(n).replace(/[^а-яёa-z0-9 _-]/gi,'_')+'.txt'
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
   }
-  function renderNote(n){result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><button class="secondary" id="download">Скачать TXT</button><h2 style="margin-top:16px">Краткая выжимка</h2><div class="summary">${escapeHtml(n.summary)}</div><h3 style="margin-top:18px">Ключевые термины</h3><div class="terms">${n.terms.map(x=>`<span class="term">${escapeHtml(x)}</span>`).join('')}</div><h3 style="margin-top:18px">Карточки</h3>${n.cards.map(c=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button>`).join('')}</div>`;result.dataset.id=n.id;$('download').onclick=()=>exportNote(n);result.scrollIntoView()}
+  function renderNote(n){result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><button class="secondary" id="download">Скачать TXT</button><h2 style="margin-top:16px">Краткая выжимка</h2><div class="summary">${escapeHtml(n.summary)}</div>${facts(n)}<h3 style="margin-top:18px">Ключевые термины</h3><div class="terms">${n.terms.map(x=>`<span class="term">${escapeHtml(x)}</span>`).join('')}</div><h3 style="margin-top:18px">Карточки</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=()=>exportNote(n);study(n);result.scrollIntoView()}
   function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
+  const normalize=s=>s.toLowerCase().replace(/ё/g,'е')
+  $('findNote').oninput=renderNotes
+  function facts(n){
+    return (n.dates?.length?'<h3>Даты</h3>'+escapeHtml(n.dates.join(' · ')):'')+
+      (n.definitions?.length?'<h3>Определения</h3>'+n.definitions.map(d=>'<p>'+escapeHtml(d)+'</p>').join(''):'')
+  }
+  function study(n){
+    const deck=$('deck'),reset=$('restart'),progress=$('progress')
+    const pairs=n.cards.map((_,i)=>[deck.children[i*2],deck.children[i*2+1]])
+    function draw(){
+      const todo=pairs.map((_,i)=>i).filter(i=>!n.cards[i].known)
+      todo.sort((i,j)=>(n.cards[i].last||0)-(n.cards[j].last||0))
+      deck.replaceChildren()
+      const total=pairs.length
+      progress.textContent=!total?'Для этого текста нет карточек.':!todo.length?'Все карточки изучены!':'Знаю '+(total-todo.length)+' из '+total+' · Осталось '+todo.length
+      reset.hidden=!total
+      if(todo.length){
+        const [card,buttons]=pairs[todo[0]]
+        card.classList.remove('flipped')
+        deck.append(card,buttons)
+      }
+    }
+    function change(index,known){
+      const list=read(),note=list.find(v=>v.id===n.id)
+      if(!note)return
+      if(index===null)note.cards.forEach(c=>{delete c.known;delete c.last})
+      else Object.assign(note.cards[index],{known,last:Date.now()})
+      if(save(list)){n=note;draw()}
+    }
+    deck.onclick=e=>{
+      const {know,repeat}=e.target.dataset
+      if(know!==undefined||repeat!==undefined)change(Number(know??repeat),know!==undefined)
+    }
+    reset.onclick=()=>change(null,false)
+    draw()
+  }
   function renderNotes(){
-    const list=read()
-    notesList.innerHTML=list.length?'':'<p>Пока нет конспектов. Начните на вкладке «Создать».</p>'
+    const q=normalize($('findNote').value.trim())
+    const list=read().filter(n=>normalize([titleOf(n),n.date,n.summary,...n.terms,...(n.dates||[]),...(n.definitions||[]),...n.cards.flatMap(c=>[c.q,c.a])].join(' ')).includes(q))
+    notesList.innerHTML=list.length?'':q?'<p>Совпадений нет. Попробуй другое слово.</p>':'<p>Пока нет конспектов. Начните на вкладке «Создать».</p>'
     for(const n of list){
       const box=document.createElement('article')
       box.className='card'
@@ -279,7 +348,7 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
   quota()
   setInterval(quota,60000)
   function showTab(name){document.querySelectorAll('.nav,.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-tab="${name}"]`).classList.add('active');$(name).classList.add('active');if(name==='notes')renderNotes();if(name==='create')tg?.BackButton.hide();else tg?.BackButton.show()}
-  document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));tg?.BackButton.onClick(()=>showTab('create'));buyBtn.onclick=()=> (tg?.isVersionAtLeast('6.2')?tg.showAlert.bind(tg):alert)('Покупка PRO будет доступна в следующей версии.');
+  document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));tg?.BackButton.onClick(()=>showTab('create'));
   // Прямые ссылки Telegram и обычные ссылки на разделы.
   const section=tg?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||new URLSearchParams(location.search).get('section')||location.hash.slice(1)
   if(['notes','plans','create'].includes(section))showTab(section)
