@@ -55,6 +55,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 #original{margin:8px 0 16px;font-size:14px}#original summary{padding:10px;color:var(--muted)}#original:not([open]) summary{list-style:none;color:var(--accent)}
 #original summary::-webkit-details-marker{display:none}#reader[hidden],#editor[hidden]{display:none}
 #original:not([open]) > :not(summary){display:none}
+.reading{font-size:16px;line-height:1.6;border-bottom:1px solid var(--line);padding-bottom:6px}.reading p{margin:14px 0}.reading strong,.exports summary{color:var(--accent)}.exports{text-align:left}.exports .row{margin-top:10px}
 </style>
 </head>
 <body>
@@ -78,7 +79,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div></section>
   </section>
   <section id="notes" class="tab"><h2>Мои конспекты</h2><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><label class="compact">Предмет<select id="subject"><option value="">Все</option></select></label><div id="notesList"></div></section>
-<section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки и ключевые термины</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт TXT доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
+<section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки для повторения</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт Word и TXT доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
 </main><nav class="bottom"><button class="nav active" data-tab="create">Создать</button><button class="nav" data-tab="notes">Мои конспекты</button><button class="nav" data-tab="plans">Тарифы</button></nav>
 <script type="module">
   const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
@@ -100,30 +101,68 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const ignored=new Set('который которая которое которые которых этого этой этих является являются также таким более очень между можно далее после потому например через тогда здесь каждый могут будет будут было могут нужно только однако всегда такой такие когда зачем почему году года годов лет один два могут прежде всего именно поэтому можно следует несколько обычно часто использовать позволяет происходит называют называется'.split(' '))
     const key=w=>w.toLowerCase().replace(/ё/g,'е').replace(/^(.{4,}?)(иями|ами|ями|иями|ого|ому|ыми|ими|ах|ях|ов|ев|ам|ям|ом|ем|ой|ая|ые|ый|ий|ую|а|я|ы|и|у|е)$/,'$1')
     const words=s=>(s.match(/[А-Яа-яЁёA-Za-z]+(?:-[А-Яа-яЁёA-Za-z]+)*/g)||[]).filter(w=>/^[А-ЯA-Z]{2,}$/.test(w)||w.length>3&&!stop.has(w.toLowerCase())&&!ignored.has(w.toLowerCase())&&!/(ется|ются|ится|утся|ать|ить|овать|ают|яют|али|или|енно)$/i.test(w))
-    const freq=new Map(), dates=new Set(),definitions=[],heads=[]
-    const lines=[...new Set((t.replace(/[ \t]+/g,' ').match(/(?:\d+\.\d+\.\d+|[^.!?\n]|\.(?=\d))+(?:[.!?]+|$|\n)/g)||[]).map(x=>x.trim()).filter(x=>x.length>5))]
-    const rows=lines.map((s,i)=>{
-      const def=s.match(/^([А-Яа-яЁёA-Za-z][\wа-яёА-ЯЁ -]{1,54}?)\s+(?:[—–-]\s*(?:это\s+)?|это\s+)(.{8,})$/i)
-      const ds=s.match(/(?<!\d)(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{4})?|(?:1[0-9]|20)\d{2}(?=\s*г|[–—-]))(?!\d)/gi)||[]
-      ds.forEach(d=>dates.add(d))
-      if(def){definitions.push(s);heads.push(def[1])}
-      const tokens=words(s)
-      for(const w of tokens){
-        const k=key(w),item=freq.get(k)||{word:w,count:0}
-        item.count++;freq.set(k,item)
+    // Убираем повторные колонтитулы и восстанавливаем строки PDF.
+    const raw=t.replace(/\r/g,'').replace(/([а-яёa-z])[-­]\s*\n\s*([а-яёa-z])/g,'$1$2').split('\n').map(l=>l.trim().replace(/\s+/g,' '))
+    const counts=new Map()
+    for(const l of raw)counts.set(l,(counts.get(l)||0)+1)
+    const clean=raw.filter(l=>!(/^(?:(?:стр\.?|страница|слайд)\s*)?\d{1,3}(?:\s*(?:из|\/)\s*\d+)?$|^(?:спасибо за внимание|план лекции|содержание|литература|список литературы|контрольные вопросы|https?:\/\/|www\.)/i.test(l)||l.length<65&&counts.get(l)>2&&!/[.!?]$/.test(l)))
+    let heading=''
+    const paragraphs=[]
+    let buf=''
+    function flush(){if(buf)paragraphs.push({heading,body:buf});buf=''}
+    for(let line of clean){
+      if(!line){flush();continue}
+      const bullet=/^(?:[•●▪►–—-]|\d{1,2}[.)])\s+/.test(line)
+      if(!bullet&&line.length<85&&/^[А-ЯЁA-Z]/.test(line)&&!/[.!?,;—=]$/.test(line)&&!/\s[—–-]\s/.test(line)&&(!buf||/[.!?]$/.test(buf))&&(/^(?:лекция|тема|глава|раздел)\s/i.test(line)||line===line.toUpperCase()||line.endsWith(':')||line.split(' ').length<=3)){
+        flush();heading=line.replace(/:$/,'');continue
       }
-      return {s,i,def,ds,tokens}
-    })
-    const terms=[],seen=new Set()
-    for(const word of [...heads,...[...freq.values()].sort((a,b)=>b.count-a.count).map(x=>x.word)]){
-      if(!seen.has(key(word))){terms.push(word);seen.add(key(word))}
-      if(terms.length===10)break
+      if(bullet||/[.!?]$/.test(buf)&&!/г\.$/i.test(buf))flush()
+      line=line.replace(/^[•●▪►–—-]\s+/,'')
+      buf+=(buf?' ':'')+line
     }
+    flush()
+    const rows=[],freq=new Map(),seen=new Set()
+    for(const p of paragraphs){
+      const body=p.body.replace(/\b(\d{4})\s+г\.\s+(?=[а-яё])/g,'$1 году ').replace(/([А-ЯЁ])\.\s*(?=[А-ЯЁ])/g,'$1․ ')
+      for(let s of body.split(/(?<=[.!?;])\s+(?=[«"А-ЯЁA-Z0-9])/)){
+        s=s.replace(/․/g,'.').replace(/^\d{1,2}[.)]\s+/,'').trim()
+        if(s.length<14||s.length>650||/^(\s*рис\.|таблица \d|см\.|вопросы для|цель занятия|copyright|©)/i.test(s)||s.includes('http')||s.endsWith('?'))continue
+        const norm=s.toLowerCase().replace(/[^а-яёa-z0-9]/g,'')
+        if(seen.has(norm))continue
+        seen.add(norm)
+        const tokens=words(s),keys=new Set(tokens.map(key))
+        if(!keys.size)continue
+        for(const k of keys)freq.set(k,(freq.get(k)||0)+1)
+        const def=s.match(/^([а-яёa-z][а-яёa-z -]{1,55}?)\s+(?:[—–-]\s*(?:это\s+)?|это\s+)(.{8,})$/i)
+        const ds=s.match(/(?<!\d)(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{4})?|(?:1\d{3}|20\d\d)(?=\s*г|[–—-]))(?!\d)/gi)||[]
+        rows.push({s,i:rows.length,heading:p.heading,tokens,keys,def,ds})
+      }
+    }
+    // Учитываем повторяемость темы, связь причин и следствий и охват разделов.
+    const limit=Number($('sizeNote').value),selected=[],covered=new Set()
     for(const r of rows){
-      const unique=new Set(r.tokens.map(key))
-      r.score=[...unique].reduce((v,k)=>v+Math.log1p(freq.get(k).count),0)/Math.sqrt(1+r.tokens.length)+(r.def?3:0)+(r.ds.length?2:0)
+      const topical=[...r.keys].reduce((a,k)=>a+Math.min(3,Math.log(freq.get(k))),0)/r.keys.size
+      r.zone=r.heading||Math.floor(r.i*limit/rows.length)
+      r.score=topical+(r.def?2:0)+(r.ds.length?1:0)+(/в результате|приводит|обусловлен|поэтому|зависит|позволяет|состоит|называют|таким образом/i.test(r.s)?1.4:0)+
+        (r.s.length>=38&&r.s.length<260?1:0)-(/^(это|также|например|он[иа]?|они|данный|при этом)\s/i.test(r.s)?1.3:0)-(r.s.length>360?2:0)
+      r.penalty=0
     }
-    const selected=rows.sort((a,b)=>b.score-a.score).slice(0,Number($('sizeNote').value)).sort((a,b)=>a.i-b.i)
+    while(selected.length<limit){
+      let best,value=-Infinity
+      for(const r of rows){
+        const score=r.score-r.penalty+(covered.has(r.zone)?0:1.6)
+        if(score>value){best=r;value=score}
+      }
+      if(!best)break
+      selected.push(best);covered.add(best.zone)
+      for(const r of rows){
+        let same=0
+        for(const k of best.keys)if(r.keys.has(k))same++
+        const overlap=same/Math.max(best.keys.size,r.keys.size)
+        r.penalty=Math.max(r.penalty,r===best||overlap>=.8&&!/\d/.test(r.s)&&same>=3?Infinity:overlap*3)
+      }
+    }
+    selected.sort((a,b)=>a.i-b.i)
     const cards=[]
     for(const {s,def,ds,tokens} of selected){
       if(def){cards.push({q:'Что такое «'+def[1]+'»?',a:def[2]});continue}
@@ -132,7 +171,8 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       const gap=new RegExp('(?<![а-яёa-z0-9])'+w.replace(/\./g,'\\.')+'(?![а-яёa-z0-9])','gi')
       cards.push({q:(ds.length?'Какая дата пропущена? ':'Вставь слово. ')+s.replace(gap,'____'),a:w})
     }
-    return {summary:selected.map(r=>r.s).join(' '),terms,cards,dates:[...dates].slice(0,12),definitions:definitions.slice(0,5)}
+    const points=selected.map(({s,heading,def,ds})=>({s,heading,term:def?.[1],date:ds[0]}))
+    return {summary:points.map(p=>p.s).join('\n'),points,terms:[],cards,dates:[...new Set(selected.flatMap(r=>r.ds))],definitions:[]}
   }
   // Снимки обрабатываются локально, движок и словари загружаются по запросу.
   async function photoText(file){
@@ -165,7 +205,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       status.textContent='Проверь распознанный текст перед созданием конспекта.'
     }finally{await worker?.terminate()}
   }
-  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;const before=sourceText.value;status.textContent='Извлекаю текст из PDF…';try{if(f.type.startsWith("image/")){await photoText(f);if(sourceText.value!==before)attached(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str).join(' ')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;attached(f,pdf.numPages)}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
+  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;const before=sourceText.value;status.textContent='Извлекаю текст из PDF…';try{if(f.type.startsWith("image/")){await photoText(f);if(sourceText.value!==before)attached(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;attached(f,pdf.numPages)}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
   // Модель работает в отдельном потоке. Звук остаётся на устройстве.
   function speechWorker(){
     let model
@@ -322,30 +362,66 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     if(count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
     const data=summarize(input)
     if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
-    const n={id:Date.now(),title:data.terms.slice(0,2).join(' · ').slice(0,80),date:new Date().toLocaleString('ru-RU'),day,...data}
+    const n={id:Date.now(),title:fileName.textContent.replace(/\.[a-z0-9]+$/i,'')||data.points[0]?.heading||data.points.find(p=>p.term)?.term||'Конспект от '+new Date().toLocaleDateString('ru-RU'),date:new Date().toLocaleString('ru-RU'),day,...data}
     if(!save([n,...list]))return
     localStorage.smartUsage=JSON.stringify({day,count:count+1})
     quota()
     status.textContent='Сохранено. Осталось сегодня — '+(1-count)
     renderNote(n)
   }
-  function exportNote(n){
-    const content=[titleOf(n),n.date,n.summary,...(n.definitions||[]),...(n.dates||[]),'Термины — '+n.terms.join(', '),...n.cards.map(c=>'Вопрос — '+c.q+'\nОтвет — '+c.a)].join('\n\n')
-    const link=document.createElement('a')
-    link.href=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/plain;charset=utf-8'}))
-    link.download=titleOf(n).replace(/[^а-яёa-z0-9 _-]/gi,'_')+'.txt'
-    link.click()
-    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  function pointsOf(n){return n.points||[{s:n.summary}]}
+  function outline(n){
+    const out=[['title',titleOf(n)],['meta',[n.subject,n.date].filter(Boolean).join(' · ')]]
+    let prev=''
+    for(const p of pointsOf(n)){
+      if(p.heading&&p.heading!==prev&&p.heading!==titleOf(n))out.push(['section',p.heading])
+      prev=p.heading
+      out.push(['body',p.s])
+    }
+    if(n.cards.length)out.push(['section','Для самопроверки'])
+    n.cards.forEach((c,i)=>out.push(['question',(i+1)+'. '+c.q],['body',c.a]))
+    return out
   }
-  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">Сохранено в «Мои конспекты»</p><button class="secondary" id="download">Скачать TXT</button><h2 style="margin-top:16px">Краткая выжимка</h2><div class="summary">${escapeHtml(n.summary)}</div>${facts(n)}<h3 style="margin-top:18px">Ключевые термины</h3><div class="terms">${n.terms.map(x=>`<span class="term">${escapeHtml(x)}</span>`).join('')}</div><h3 style="margin-top:18px">Карточки</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=()=>exportNote(n);study(n);window.scrollTo(0,0)}
+  async function wordFile(n){
+    const {zipSync,strToU8}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js')
+    const body=outline(n).map(([role,text])=>{
+      const size={title:38,meta:19,section:29,question:23,body:23}[role]
+      const color=role==='meta'?'68657B':role==='body'?'20202B':'5534A5'
+      return '<w:p><w:pPr>'+(role==='body'?'':'<w:keepNext/>')+'<w:spacing w:after="170" w:line="320" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'+(['body','meta'].includes(role)?'':'<w:b/>')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t>'+escapeHtml(text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,''))+'</w:t></w:r></w:p>'
+    }).join('')
+    const data=zipSync({
+      '[Content_Types].xml':strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
+      '_rels/.rels':strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+      'word/document.xml':strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>')
+    })
+    return new Blob([data],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})
+  }
+  async function exportNote(n,format='txt'){
+    try{
+      const file=format==='docx'?await wordFile(n):new Blob(['\uFEFF',outline(n).map(row=>row[1]).join('\n\n')],{type:'text/plain;charset=utf-8'})
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(file)
+      link.download=titleOf(n).replace(/[\\/:*?"<>|]/g,'_').slice(0,90)+'.'+format
+      document.body.append(link);link.click();link.remove()
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+    }catch{alert('Файл не создан. Проверь интернет или выбери TXT.')}
+  }
+  function bodyHTML(n){
+    let prev=''
+    return pointsOf(n).map(p=>{
+      let line=escapeHtml(p.s)
+      const mark=p.term||p.date
+      if(mark)line=line.replace(escapeHtml(mark),m=>'<strong>'+m+'</strong>')
+      const h=p.heading&&p.heading!==prev&&p.heading!==titleOf(n)?'<h3>'+escapeHtml(p.heading)+'</h3>':''
+      prev=p.heading
+      return h+'<p>'+line+'</p>'
+    }).join('')
+  }
+  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">Сохранено в «Мои конспекты»</p><details class="exports"><summary>Скачать конспект</summary><div class="row"><button id="word" class="secondary">Word · DOCX</button><button class="secondary" id="download">Текст · TXT</button></div></details><div class="reading">${bodyHTML(n)}</div><h3>Для повторения</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('word').onclick=()=>exportNote(n,'docx');$('download').onclick=()=>exportNote(n);study(n);window.scrollTo(0,0)}
   function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
   const normalize=s=>s.toLowerCase().replace(/ё/g,'е')
   $('findNote').oninput=renderNotes
   $('subject').onchange=renderNotes
-  function facts(n){
-    return (n.dates?.length?'<h3>Даты</h3>'+escapeHtml(n.dates.join(' · ')):'')+
-      (n.definitions?.length?'<h3>Определения</h3>'+n.definitions.map(d=>'<p>'+escapeHtml(d)+'</p>').join(''):'')
-  }
   function study(n){
     const deck=$('deck'),reset=$('restart'),progress=$('progress')
     const pairs=n.cards.map((_,i)=>[deck.children[i*2],deck.children[i*2+1]])
@@ -388,7 +464,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     for(const n of list){
       const box=document.createElement('article')
       box.className='card'
-      box.innerHTML='<h3>'+escapeHtml(titleOf(n))+'</h3><p class="muted">'+(n.subject?escapeHtml(n.subject)+' · ':'')+escapeHtml(n.terms.slice(0,4).join(' · '))+'</p><div class="row"></div>'
+      box.innerHTML='<h3>'+escapeHtml(titleOf(n))+'</h3><p class="muted">'+(n.subject?escapeHtml(n.subject)+' · ':'')+escapeHtml(n.date)+'</p><div class="row"></div>'
       let target=box.lastChild
       function action(label,fn,style='secondary'){
         const b=document.createElement('button')
@@ -408,7 +484,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         filter.value=''
         save(fresh)
       })
-      action('Скачать TXT',()=>exportNote(n))
+      action('Скачать Word',()=>exportNote(n,'docx'))
       action('Переименовать',()=>{
         const name=prompt('Название конспекта',titleOf(n))?.trim()
         if(!name)return
