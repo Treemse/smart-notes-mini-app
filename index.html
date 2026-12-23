@@ -474,7 +474,25 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>'
     })
   }
-  async function exportNote(n){
+  async function exportNote(n,button){
+    if(tg?.initData){
+      const label=button.textContent
+      button.disabled=true
+      button.textContent='Отправляю DOCX…'
+      const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),35000)
+      let message
+      try{
+        const r=await fetch('https://ymkonspekt-menu.ivanlate123.workers.dev/document',{
+          method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg.initData},
+          body:JSON.stringify({rows:outline(n)}),signal:abort.signal
+        })
+        message=r.status===204?'Файл DOCX отправлен в чат «Умный Конспект». Открой чат и нажми на файл, чтобы сохранить его.':r.status===403?'Открой приложение заново через бота и повтори попытку.':r.status===409?'Нажми «Старт» в чате с ботом и попробуй снова.':'Не удалось отправить файл. Попробуй ещё раз позже.'
+      }catch{message='Нет подтверждения доставки. Проверь чат с ботом перед повторной попыткой.'}
+      finally{clearTimeout(timer);button.disabled=false;button.textContent=label}
+      if(tg.isVersionAtLeast?.('6.2'))tg.showAlert(message)
+      else alert(message)
+      return
+    }
     try{
       const blob=wordFile(n),name=(titleOf(n).replace(/[\\/:*?"<>|]/g,'_').slice(0,90).trim()||'Конспект')+'.docx'
       if(/android|ios/i.test(tg?.platform||'')||/Android|iPhone|iPad/i.test(navigator.userAgent)||navigator.maxTouchPoints>1){
@@ -504,7 +522,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       return h+'<p>'+line+'</p>'
     }).join('')
   }
-  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">${n.ai?'ИИ · ':''}Сохранено в «Мои конспекты»</p><button id="download" class="primary">Скачать конспект</button><div class="reading">${bodyHTML(n)}</div><h3>Для повторения</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=()=>exportNote(n);study(n);window.scrollTo(0,0)}
+  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">${n.ai?'ИИ · ':''}Сохранено в «Мои конспекты»</p><button id="download" class="primary">Скачать конспект</button><div class="reading">${bodyHTML(n)}</div><h3>Для повторения</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=e=>exportNote(n,e.currentTarget);if(tg?.initData)$('download').insertAdjacentHTML('afterend','<p class="small">Бот пришлёт DOCX в твой чат Telegram.</p>');study(n);window.scrollTo(0,0)}
   function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
   const normalize=s=>s.toLowerCase().replace(/ё/g,'е')
   $('findNote').oninput=renderNotes
@@ -571,7 +589,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         filter.value=''
         save(fresh)
       })
-      action('Скачать конспект',()=>exportNote(n))
+      action(tg?.initData?'Получить DOCX в чате':'Скачать конспект',e=>exportNote(n,e.currentTarget))
       action('Переименовать',()=>{
         const name=prompt('Название конспекта',titleOf(n))?.trim()
         if(!name)return
