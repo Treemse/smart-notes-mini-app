@@ -75,6 +75,8 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 
 
 <textarea id="sourceText" placeholder="Вставь текст лекции или выбери файл выше"></textarea></details>
+<label class="compact" id="aiRow" hidden>Конспект с ИИ<input type="checkbox" id="useAI" style="width:22px;height:22px;accent-color:#9271ee"></label>
+<div class="small" id="privacyAI"></div>
 <label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
     </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div></section>
   </section>
@@ -102,7 +104,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const key=w=>w.toLowerCase().replace(/ё/g,'е').replace(/^(.{4,}?)(иями|ами|ями|иями|ого|ому|ыми|ими|ах|ях|ов|ев|ам|ям|ом|ем|ой|ая|ые|ый|ий|ую|а|я|ы|и|у|е)$/,'$1')
     const words=s=>(s.match(/[А-Яа-яЁёA-Za-z]+(?:-[А-Яа-яЁёA-Za-z]+)*/g)||[]).filter(w=>/^[А-ЯA-Z]{2,}$/.test(w)||w.length>3&&!stop.has(w.toLowerCase())&&!ignored.has(w.toLowerCase())&&!/(ется|ются|ится|утся|ать|ить|овать|ают|яют|али|или|енно)$/i.test(w))
     // Убираем повторные колонтитулы и восстанавливаем строки PDF.
-    const raw=t.replace(/\r/g,'').replace(/([а-яёa-z])[-­]\s*\n\s*([а-яёa-z])/g,'$1$2').split('\n').map(l=>l.trim().replace(/\s+/g,' '))
+    const raw=t.replace(/Из\s+-\s+за/gi,m=>m.replace(/\s+/g,'')).replace(/топ\s*-\s+менедж/gi,'топ-менедж').replace(/[ \t]+([.,:;!?])/g,'$1').replace(/\r/g,'').replace(/([а-яёa-z])[-­]\s*\n\s*([а-яёa-z])/g,'$1$2').split('\n').map(l=>l.trim().replace(/\s+/g,' '))
     const counts=new Map()
     for(const l of raw)counts.set(l,(counts.get(l)||0)+1)
     const clean=raw.filter(l=>!(/^(?:(?:стр\.?|страница|слайд)\s*)?\d{1,3}(?:\s*(?:из|\/)\s*\d+)?$|^(?:спасибо за внимание|план лекции|содержание|литература|список литературы|контрольные вопросы|https?:\/\/|www\.)/i.test(l)||l.length<65&&counts.get(l)>2&&!/[.!?]$/.test(l)))
@@ -113,10 +115,11 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     for(let line of clean){
       if(!line){flush();continue}
       const bullet=/^(?:[•●▪►–—-]|\d{1,2}[.)])\s+/.test(line)
-      if(!bullet&&line.length<85&&/^[А-ЯЁA-Z]/.test(line)&&!/[.!?,;—=]$/.test(line)&&!/\s[—–-]\s/.test(line)&&(!buf||/[.!?]$/.test(buf))&&(/^(?:лекция|тема|глава|раздел)\s/i.test(line)||line===line.toUpperCase()||line.endsWith(':')||line.split(' ').length<=3)){
+      if(/^[А-ЯЁ ]{5,}$/.test(line)){flush();heading=line;continue}
+      if(!bullet&&line.length<85&&/^[А-ЯЁA-Z]/.test(line)&&!/[.!?,;—=]$/.test(line)&&!/\s[—–-]\s/.test(line)&&(!buf||/[.!?]$/.test(buf))&&(/^(?:лекция|тема|глава|раздел)\s/i.test(line)||line===line.toUpperCase()||line.endsWith(':')||line.split(' ').length<=3&&!/[а-яё]$/.test(line))){
         flush();heading=line.replace(/:$/,'');continue
       }
-      if(bullet||/[.!?]$/.test(buf)&&!/г\.$/i.test(buf))flush()
+      if(bullet||/^[А-ЯЁ ]{5,}$/.test(line)||/[.!?]$/.test(buf)&&!/г\.$/i.test(buf))flush()
       line=line.replace(/^[•●▪►–—-]\s+/,'')
       buf+=(buf?' ':'')+line
     }
@@ -231,7 +234,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   const micIcon=recordBtn.innerHTML
   let worker,rec,timer
   function lock(busy){
-    for(const el of [$('removeSource'),pdfInput,audioInput,recordBtn,clearText,makeBtn,sourceText])el.disabled=busy
+    for(const el of [$('removeSource'),$('sizeNote'),$('useAI'),pdfInput,audioInput,recordBtn,clearText,makeBtn,sourceText])el.disabled=busy
     $('stopJob').hidden=!busy
     $('editor').classList.toggle('busy',busy)
   }
@@ -356,17 +359,44 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const counter=JSON.parse(localStorage.smartUsage||'{}')
     return Math.max(counter.day===day?counter.count:0,list.filter(n=>n.day===day).length)
   }
-  makeBtn.onclick=()=>{
+  const useAI=$('useAI')
+  $('aiRow').hidden=!tg?.initData
+  function privacy(){
+    $('privacyAI').textContent=!tg?.initData?'Для конспекта с ИИ открой приложение в Telegram со страницы бота.':useAI.checked?'По нажатию текст отправится в Cloudflare Workers AI. До 30 000 знаков.':'На устройстве · отбор предложений без отправки текста'
+  }
+  useAI.onchange=privacy
+  privacy()
+  makeBtn.onclick=async()=>{
     const input=sourceText.value.trim(),day=new Date().toDateString(),list=read(),count=used(day,list)
     if(input.length<80)original.open=true; if(input.length<80)return status.textContent='Нужно минимум 80 символов текста.'
     if(count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
-    const data=summarize(input)
+    let data
+    if(useAI.checked&&tg?.initData){
+      if(input.length>30000)return status.textContent='Для ИИ выбери фрагмент до 30 000 знаков или отключи ИИ.'
+      lock(true)
+      $('stopJob').hidden=true
+      status.textContent='Составляю конспект и карточки…'
+      const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),60000)
+      try{
+        const r=await fetch('https://ymkonspekt-menu.ivanlate123.workers.dev/note',{
+          method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg.initData},
+          body:JSON.stringify({text:input,size:Number($('sizeNote').value)}),signal:abort.signal
+        })
+        if(r.status===403)return status.textContent='Открой приложение заново через бота или отключи ИИ.'
+        if(!r.ok)throw Error()
+        data=await r.json()
+      }catch{
+        return status.textContent='ИИ сейчас недоступен. Лимит не списан. Повтори позже или отключи ИИ.'
+      }finally{clearTimeout(timeout);lock(false)}
+    }else data=summarize(input)
     if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
     const n={id:Date.now(),title:fileName.textContent.replace(/\.[a-z0-9]+$/i,'')||data.points[0]?.heading||data.points.find(p=>p.term)?.term||'Конспект от '+new Date().toLocaleDateString('ru-RU'),date:new Date().toLocaleString('ru-RU'),day,...data}
-    if(!save([n,...list]))return
-    localStorage.smartUsage=JSON.stringify({day,count:count+1})
+    const current=read(),nowCount=used(day,current)
+    if(nowCount>=2)return status.textContent='Дневной лимит исчерпан.'
+    if(!save([n,...current]))return
+    localStorage.smartUsage=JSON.stringify({day,count:nowCount+1})
     quota()
-    status.textContent='Сохранено. Осталось сегодня — '+(1-count)
+    status.textContent='Сохранено. Осталось сегодня — '+(1-nowCount)
     renderNote(n)
   }
   function pointsOf(n){return n.points||[{s:n.summary}]}
@@ -415,7 +445,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       return h+'<p>'+line+'</p>'
     }).join('')
   }
-  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">Сохранено в «Мои конспекты»</p><details class="exports"><summary>Скачать конспект</summary><div class="row"><button id="word" class="secondary">Word · DOCX</button><button class="secondary" id="download">Текст · TXT</button></div></details><div class="reading">${bodyHTML(n)}</div><h3>Для повторения</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('word').onclick=()=>exportNote(n,'docx');$('download').onclick=()=>exportNote(n);study(n);window.scrollTo(0,0)}
+  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">${n.ai?'ИИ · ':''}Сохранено в «Мои конспекты»</p><details class="exports"><summary>Скачать конспект</summary><div class="row"><button id="word" class="secondary">Word · DOCX</button><button class="secondary" id="download">Текст · TXT</button></div></details><div class="reading">${bodyHTML(n)}</div><h3>Для повторения</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('word').onclick=()=>exportNote(n,'docx');$('download').onclick=()=>exportNote(n);study(n);window.scrollTo(0,0)}
   function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
   const normalize=s=>s.toLowerCase().replace(/ё/g,'е')
   $('findNote').oninput=renderNotes
