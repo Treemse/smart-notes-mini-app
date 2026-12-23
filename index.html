@@ -87,7 +87,6 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 
 
 <textarea id="sourceText" placeholder="Вставь текст лекции или выбери файл выше"></textarea></details>
-<label class="compact" id="aiRow" hidden>Конспект с ИИ<input type="checkbox" id="useAI" style="width:22px;height:22px;accent-color:#9271ee"></label>
 <div class="small" id="privacyAI"></div>
 <label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
     </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div><div class="card" id="quiz" hidden aria-live="polite"></div></section>
@@ -268,7 +267,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   const micIcon=recordBtn.innerHTML
   let worker,rec,timer
   function lock(busy){
-    for(const el of [$('removeSource'),$('sizeNote'),$('useAI'),pdfInput,audioInput,recordBtn,clearText,makeBtn,sourceText])el.disabled=busy
+    for(const el of [$('removeSource'),$('sizeNote'),pdfInput,audioInput,recordBtn,clearText,makeBtn,sourceText])el.disabled=busy
     $('stopJob').hidden=!busy
     $('editor').classList.toggle('busy',busy)
   }
@@ -401,20 +400,14 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const offset=pass.day===day?pass.previous:0
     return Math.max(0,counter.day===day?counter.count:0,list.filter(n=>n.day===day).length-offset)
   }
-  const useAI=$('useAI')
-  $('aiRow').hidden=!tg?.initData
-  function privacy(){
-    $('privacyAI').textContent=!tg?.initData?'Для конспекта с ИИ открой приложение в Telegram со страницы бота.':useAI.checked?'По нажатию текст отправится в Cloudflare Workers AI. До 30 000 знаков.':'На устройстве · отбор предложений без отправки текста'
-  }
-  useAI.onchange=privacy
-  privacy()
+  $('privacyAI').textContent=tg?.initData?'При создании конспекта текст обрабатывает Cloudflare Workers AI.':'В браузере текст обрабатывается на устройстве. Для ИИ открой приложение в Telegram.'
   makeBtn.onclick=async()=>{
     const input=sourceText.value.trim(),day=new Date().toDateString(),list=read(),count=used(day,list)
     if(input.length<80)original.open=true; if(input.length<80)return status.textContent='Нужно минимум 80 символов текста.'
     if(!unlimited&&count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
     let data
-    if(useAI.checked&&tg?.initData){
-      if(input.length>30000)return status.textContent='Для ИИ выбери фрагмент до 30 000 знаков или отключи ИИ.'
+    if(tg?.initData){
+      if(input.length>30000)return status.textContent='Выбери фрагмент до 30 000 знаков. Лимит не списан.'
       lock(true)
       $('stopJob').hidden=true
       status.textContent='Составляю конспект и карточки…'
@@ -424,11 +417,11 @@ article.card{position:relative}article details{text-align:right;margin:0}article
           method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg.initData},
           body:JSON.stringify({text:input,size:Number($('sizeNote').value)}),signal:abort.signal
         })
-        if(r.status===403)return status.textContent='Открой приложение заново через бота или отключи ИИ.'
+        if(r.status===403)return status.textContent='Открой приложение заново через бота.'
         if(!r.ok)throw Error()
         data=await r.json()
       }catch{
-        return status.textContent='ИИ сейчас недоступен. Лимит не списан. Повтори позже или отключи ИИ.'
+        return status.textContent='ИИ сейчас недоступен. Лимит не списан. Повтори позже.'
       }finally{clearTimeout(timeout);lock(false)}
     }else data=summarize(input)
     if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
