@@ -48,6 +48,13 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
 .compact{display:flex;align-items:center;justify-content:space-between;color:var(--muted);margin:10px 0;font-size:14px}
 .compact[hidden]{display:none}select{font:inherit;max-width:68%;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
 article.card{position:relative}article details{text-align:right;margin:0}article summary{position:absolute;right:18px;top:18px;color:var(--muted)}article h3{padding-right:70px}article details .row{margin-top:10px}
+#attachment:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 12px 14px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+#attachment div{min-width:0}#fileName{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#meta{display:block;margin-top:4px;color:var(--muted)}
+#removeSource{font-size:23px;background:transparent;color:var(--muted);width:40px;height:40px;flex-shrink:0}
+#original{margin:8px 0 16px;font-size:14px}#original summary{padding:10px;color:var(--muted)}#original:not([open]) summary{list-style:none;color:var(--accent)}
+#original summary::-webkit-details-marker{display:none}#reader[hidden],#editor[hidden]{display:none}
+#original:not([open]) > :not(summary){display:none}
 </style>
 </head>
 <body>
@@ -61,13 +68,14 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4 M7 6v12 M12 2v20 M17 6v12 M21 10v4"/></svg>Аудио<input id="audioInput" type="file" accept="audio/*"></label>
 <button id="recordBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4"/></svg>Голос</button></div>
 
-<div class="file-name" id="fileName"></div>
+<div id="attachment" hidden><div><strong id="fileName"></strong><small id="meta"></small></div><button id="removeSource" aria-label="Убрать материал">×</button></div>
+<details id="original"><summary id="sourceLabel">Вставить текст</summary>
 <div class="row" style="justify-content:space-between;margin-top:16px"><label for="sourceText">Текст лекции</label><button id="clearText">Очистить</button></div>
 
 
-<textarea id="sourceText" placeholder="Вставь текст лекции или выбери файл выше"></textarea>
+<textarea id="sourceText" placeholder="Вставь текст лекции или выбери файл выше"></textarea></details>
 <label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
-    </div><div id="result"></div>
+    </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div></section>
   </section>
   <section id="notes" class="tab"><h2>Мои конспекты</h2><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><label class="compact">Предмет<select id="subject"><option value="">Все</option></select></label><div id="notesList"></div></section>
 <section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки и ключевые термины</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт TXT доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
@@ -157,7 +165,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       status.textContent='Проверь распознанный текст перед созданием конспекта.'
     }finally{await worker?.terminate()}
   }
-  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;fileName.textContent=`Выбран файл: ${f.name}`;status.textContent='Извлекаю текст из PDF…';try{if(f.type.startsWith("image/")){await photoText(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str).join(' ')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;status.textContent=`Готово: ${pdf.numPages} стр.`}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
+  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;const before=sourceText.value;status.textContent='Извлекаю текст из PDF…';try{if(f.type.startsWith("image/")){await photoText(f);if(sourceText.value!==before)attached(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str).join(' ')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;attached(f,pdf.numPages)}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
   // Модель работает в отдельном потоке. Звук остаётся на устройстве.
   function speechWorker(){
     let model
@@ -183,7 +191,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   const micIcon=recordBtn.innerHTML
   let worker,rec,timer
   function lock(busy){
-    for(const el of [pdfInput,audioInput,recordBtn,clearText,makeBtn,sourceText])el.disabled=busy
+    for(const el of [$('removeSource'),pdfInput,audioInput,recordBtn,clearText,makeBtn,sourceText])el.disabled=busy
     $('stopJob').hidden=!busy
     $('editor').classList.toggle('busy',busy)
   }
@@ -225,7 +233,8 @@ article.card{position:relative}article details{text-align:right;margin:0}article
           if(data.msg){status.textContent=data.msg;return}
           if(!data.text)return finish('Речь не обнаружена.')
           sourceText.value=[sourceText.value.trim(),data.text].filter(Boolean).join('\n')
-          finish('Текст добавлен. Проверьте расшифровку перед созданием конспекта.')
+          attached({name:file.displayName||file.name,size:file.size})
+          finish('')
         }
       }
       worker.postMessage(pcm,[pcm.buffer])
@@ -235,7 +244,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const file=audioInput.files[0]
     if(!file)return
     audioInput.value=''
-    fileName.textContent=file.name
+    file.displayName=file.name
     transcribe(file)
   }
   recordBtn.onclick=async()=>{
@@ -257,7 +266,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         rec=null
         recordBtn.innerHTML=micIcon
         if(failed)return finish('Запись прервалась. Попробуйте ещё раз.')
-        fileName.textContent='Запись с микрофона'
+        file.displayName='Запись с микрофона'
         transcribe(file)
       }
       rec.start()
@@ -275,7 +284,26 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       finish('Микрофон недоступен. Проверьте разрешение или выберите аудиофайл.')
     }
   }
-  clearText.onclick=()=>{sourceText.value=pdfInput.value=fileName.textContent=status.textContent=''}
+  const original=$('original'),attachment=$('attachment'),reader=$('reader'),editor=$('editor')
+  function attached(file,pages){
+    const size=file.size>=1048576?(file.size/1048576).toLocaleString('ru',{maximumFractionDigits:1})+' МБ':Math.ceil(file.size/1024)+' КБ'
+    fileName.textContent=file.name
+    $('meta').textContent=(pages?pages+' стр. · ':'')+size+' · Готово'
+    attachment.hidden=false
+    original.open=false
+    $('sourceLabel').textContent='Посмотреть исходный текст'
+    status.textContent=''
+  }
+  original.ontoggle=()=>{if(original.open&&attachment.hidden)sourceText.focus()}
+  function clearSource(){
+    sourceText.value=pdfInput.value=fileName.textContent=status.textContent=''
+    attachment.hidden=true
+    original.open=false
+    $('sourceLabel').textContent='Вставить текст'
+  }
+  clearText.onclick=$('removeSource').onclick=clearSource
+  let originTab='create'
+  $('returnBtn').onclick=()=>showTab(originTab)
 
 
   const read=()=>JSON.parse(localStorage.smartNotes||'[]')
@@ -290,7 +318,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   }
   makeBtn.onclick=()=>{
     const input=sourceText.value.trim(),day=new Date().toDateString(),list=read(),count=used(day,list)
-    if(input.length<80)return status.textContent='Нужно минимум 80 символов текста.'
+    if(input.length<80)original.open=true; if(input.length<80)return status.textContent='Нужно минимум 80 символов текста.'
     if(count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
     const data=summarize(input)
     if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
@@ -309,7 +337,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
   }
-  function renderNote(n){result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><button class="secondary" id="download">Скачать TXT</button><h2 style="margin-top:16px">Краткая выжимка</h2><div class="summary">${escapeHtml(n.summary)}</div>${facts(n)}<h3 style="margin-top:18px">Ключевые термины</h3><div class="terms">${n.terms.map(x=>`<span class="term">${escapeHtml(x)}</span>`).join('')}</div><h3 style="margin-top:18px">Карточки</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=()=>exportNote(n);study(n);result.scrollIntoView()}
+  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">Сохранено в «Мои конспекты»</p><button class="secondary" id="download">Скачать TXT</button><h2 style="margin-top:16px">Краткая выжимка</h2><div class="summary">${escapeHtml(n.summary)}</div>${facts(n)}<h3 style="margin-top:18px">Ключевые термины</h3><div class="terms">${n.terms.map(x=>`<span class="term">${escapeHtml(x)}</span>`).join('')}</div><h3 style="margin-top:18px">Карточки</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=()=>exportNote(n);study(n);window.scrollTo(0,0)}
   function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
   const normalize=s=>s.toLowerCase().replace(/ё/g,'е')
   $('findNote').oninput=renderNotes
@@ -366,7 +394,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         const b=document.createElement('button')
         b.className=style;b.textContent=label;b.onclick=fn;target.append(b)
       }
-      action('Открыть',()=>{showTab('create');renderNote(n)})
+      action('Открыть',()=>renderNote(n,'notes'))
       const more=document.createElement('details')
       more.innerHTML='<summary>Ещё</summary><div class="row"></div>'
       box.append(more)
@@ -387,7 +415,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         const fresh=read(),item=fresh.find(x=>x.id===n.id)
         if(!item)return renderNotes()
         item.title=name.slice(0,100)
-        if(save(fresh)&&result.dataset.id==n.id)renderNote(item)
+        save(fresh)
       })
       action('Удалить',()=>{
         if(!confirm('Удалить «'+titleOf(n)+'» без возможности восстановления?'))return
@@ -401,8 +429,8 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   renderNotes()
   quota()
   setInterval(quota,60000)
-  function showTab(name){document.querySelectorAll('.nav,.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-tab="${name}"]`).classList.add('active');$(name).classList.add('active');if(name==='notes')renderNotes();if(name==='create')tg?.BackButton.hide();else tg?.BackButton.show()}
-  document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));tg?.BackButton.onClick(()=>showTab('create'));
+  function showTab(name){reader.hidden=true;editor.hidden=false;window.scrollTo(0,0);document.querySelectorAll('.nav,.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-tab="${name}"]`).classList.add('active');$(name).classList.add('active');if(name==='notes')renderNotes();if(name==='create')tg?.BackButton.hide();else tg?.BackButton.show()}
+  document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));tg?.BackButton.onClick(()=>showTab(reader.hidden?'create':originTab));
   // Прямые ссылки Telegram и обычные ссылки на разделы.
   const section=tg?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||new URLSearchParams(location.search).get('section')||location.hash.slice(1)
   if(['notes','plans','create'].includes(section))showTab(section)
