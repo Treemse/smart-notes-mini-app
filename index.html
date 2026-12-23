@@ -62,6 +62,10 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 #voiceMeter progress::-webkit-progress-bar{background:var(--line)}
 #voiceMeter progress::-webkit-progress-value{background:var(--accent);border-radius:8px;transition:width .25s linear}
 #admin[hidden]{display:none}#admin summary{cursor:pointer;color:var(--accent);font-weight:700}#admin table{width:100%;margin:12px 0;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}#admin :is(th,td){padding:6px 0}#admin :is(th,td):first-child{text-align:left}#bars{display:flex;align-items:end;gap:4px;text-align:center;font-size:11px}#bars div{flex:1}#bars i{display:block;background:var(--accent);border-radius:5px;margin:5px auto;width:64%}
+#quiz[hidden],#result[hidden],#quizStart[hidden]{display:none}
+#quiz{overflow-wrap:anywhere;line-height:1.45}#quiz progress{width:100%;height:7px;accent-color:var(--accent)}
+#quiz button,#quizStart{width:100%;margin-top:10px}#quiz .choice{text-align:left;white-space:normal;height:auto;padding:15px;line-height:1.4;font-weight:500}
+.mistake{border-top:1px solid var(--line);padding-top:16px}.mistake strong{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -86,7 +90,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 <label class="compact" id="aiRow" hidden>Конспект с ИИ<input type="checkbox" id="useAI" style="width:22px;height:22px;accent-color:#9271ee"></label>
 <div class="small" id="privacyAI"></div>
 <label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
-    </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div></section>
+    </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div><div class="card" id="quiz" hidden aria-live="polite"></div></section>
   </section>
   <section id="notes" class="tab"><h2>Мои конспекты</h2><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><label class="compact">Предмет<select id="subject"><option value="">Все</option></select></label><div id="notesList"></div></section>
 <section id="plans" class="tab"><h2>Тарифы</h2><div class="card" id="planInfo"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки для повторения</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт DOCX доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
@@ -382,7 +386,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   }
   clearText.onclick=$('removeSource').onclick=clearSource
   let originTab='create'
-  $('returnBtn').onclick=()=>showTab(originTab)
+  $('returnBtn').onclick=()=>quiz.hidden?showTab(originTab):leaveQuiz()
 
 
   const read=()=>JSON.parse(localStorage.smartNotes||'[]')
@@ -531,11 +535,95 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       return h+'<p>'+line+'</p>'
     }).join('')
   }
-  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">${n.ai?'ИИ · ':''}Сохранено в «Мои конспекты»</p><button id="download" class="primary">Скачать конспект</button><div class="reading">${bodyHTML(n)}</div><h3>Для повторения</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=e=>exportNote(n,e.currentTarget);if(tg?.initData)$('download').insertAdjacentHTML('afterend','<p class="small">Бот пришлёт DOCX в твой чат Telegram.</p>');study(n);window.scrollTo(0,0)}
+  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">${n.ai?'ИИ · ':''}Сохранено в «Мои конспекты»</p><button id="download" class="primary">Скачать конспект</button><div class="reading">${bodyHTML(n)}</div><button class="secondary" id="quizStart" hidden>Проверь себя</button><h3>Карточки</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=e=>exportNote(n,e.currentTarget);if(tg?.initData)$('download').insertAdjacentHTML('afterend','<p class="small">Бот пришлёт DOCX в твой чат Telegram.</p>');study(n);const items=quizItems(n);$('quizStart').hidden=!items.length;$('quizStart').onclick=()=>startQuiz(items);window.scrollTo(0,0)}
   function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
   const normalize=s=>s.toLowerCase().replace(/ё/g,'е')
   $('findNote').oninput=renderNotes
   $('subject').onchange=renderNotes
+  // Вопросы собираются на устройстве из сохранённого материала.
+  function shuffled(items){
+    const a=items.slice()
+    for(let i=a.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1))
+      ;[a[i],a[j]]=[a[j],a[i]]
+    }
+    return a
+  }
+  function quizItems(n){
+    const rows=[],seen=new Set(),answers=new Set()
+    const clean=x=>normalize(x.trim()).replace(/[.!?]+$/,'')
+    function add(q,a,others){
+      const key=clean(a)
+      if(!key||seen.has(clean(q))||answers.has(key)||rows.length>=10)return
+      const pool=new Map()
+      for(const x of shuffled(others)){
+        const k=clean(x)
+        if(k&&k!==key&&!k.includes(key)&&!key.includes(k)&&x.length<280)pool.set(k,x)
+      }
+      if(!pool.size)return
+      rows.push({q,a,options:[a,...Array.from(pool.values()).slice(0,2)]})
+      seen.add(clean(q));answers.add(key)
+    }
+    const cards=n.cards.filter(c=>c.q&&c.a&&c.a.length<280&&!c.q.includes('____'))
+    for(const c of cards)add(c.q,c.a,cards.map(x=>x.a))
+    const points=pointsOf(n)
+    const titles=points.map(p=>p.heading).filter(Boolean)
+    const sentences=points.flatMap(p=>p.s.split(/(?<=[.!?])\s+/).map(s=>({s:s.trim(),h:p.heading}))).filter(x=>x.s.length>=24&&x.s.length<=250)
+    const terms=s=>(s.match(/[а-яёa-z]{5,}/gi)||[]).filter(w=>!stop.has(normalize(w))&&!/^(результат[еау]|случае|целом|основе|процессе|первую|очередь|данны|котор|можно|таки|этого|также|явля|помощ|чтобы|позвол|являет|между|через|после|перед|мног)/i.test(w))
+    const bank=sentences.flatMap(x=>terms(x.s))
+    const weight=x=>Math.min(x.length,10)+(normalize(titleOf(n)).includes(normalize(x))?6:0)-(/(ется|ются|ают|ить|овать|ую|ыми|ой|ых)$/i.test(x)?6:0)
+    const concepts=bank.filter(x=>weight(x)>=5)
+    for(const {s,h} of sentences){
+      if(rows.length>=6)break
+      if(rows.length<Math.min(6,cards.length+2)&&h&&new Set(titles).size>=3&&!normalize(s).includes(normalize(h))&&!answers.has(clean(h))){
+        add('В каком разделе конспекта была эта мысль? «'+s+'»',h,titles)
+      }
+    }
+    for(const {s} of sentences){
+      if(rows.length>=8)break
+      const w=terms(s).filter(x=>!answers.has(clean(x))).sort((a,b)=>weight(b)-weight(a))[0]
+      if(!w)continue
+      const gap=new RegExp('(?<![а-яёa-z])'+w+'(?![а-яёa-z])','gi')
+      const pool=(concepts.some(x=>!normalize(s).includes(normalize(x)))?concepts:bank).filter(x=>!normalize(s).includes(normalize(x))).map(normalize)
+      const same=pool.filter(x=>x.endsWith(normalize(w).slice(-1)))
+      add('Какое слово пропущено? '+s.replace(gap,'____'),normalize(w),new Set(same).size>=2?same:pool)
+    }
+    return shuffled(rows)
+  }
+  const quiz=$('quiz')
+  function leaveQuiz(){
+    quiz.hidden=true;result.hidden=false
+    $('quizStart')?.scrollIntoView({block:'center'})
+  }
+  function startQuiz(items){
+    let i=0
+    const errors=[]
+    result.hidden=true;quiz.hidden=false
+    function draw(){
+      window.scrollTo(0,0)
+      if(i===items.length){
+        quiz.innerHTML='<p class="muted">Результат</p><h2>Верно '+(i-errors.length)+' из '+i+' · '+Math.round(100*(i-errors.length)/i)+'%</h2>'+
+          (errors.length?'<h3>Разбор ошибок</h3>'+errors.map(({q,a,pick})=>'<div class="mistake"><b>'+escapeHtml(q)+'</b><p class="muted">Твой ответ — '+escapeHtml(pick)+'</p><p>Правильный ответ — <strong>'+escapeHtml(a)+'</strong></p></div>').join(''):'<p>Все ответы верны!</p>')+
+          '<button class="primary" id="again">Пройти ещё раз</button><button class="secondary" id="doneQuiz">К конспекту</button>'
+        $('again').onclick=()=>startQuiz(shuffled(items))
+        $('doneQuiz').onclick=leaveQuiz
+        return
+      }
+      const {q,a,options}=items[i]
+      quiz.innerHTML='<p class="muted">Проверь себя · '+(i+1)+' из '+items.length+'</p><progress max="'+items.length+'" value="'+(i+1)+'"></progress><h3>'+escapeHtml(q)+'</h3>'
+      for(const pick of shuffled(options)){
+        const b=document.createElement('button')
+        b.className='secondary choice';b.textContent=pick
+        b.onclick=()=>{
+          if(pick!==a)errors.push({q,a,pick})
+          i++;draw()
+        }
+        quiz.append(b)
+      }
+    }
+    draw()
+  }
+
   function study(n){
     const deck=$('deck'),reset=$('restart'),progress=$('progress')
     const pairs=n.cards.map((_,i)=>[deck.children[i*2],deck.children[i*2+1]])
@@ -619,8 +707,8 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   renderNotes()
   quota()
   setInterval(quota,60000)
-  function showTab(name){reader.hidden=true;editor.hidden=false;window.scrollTo(0,0);document.querySelectorAll('.nav,.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-tab="${name}"]`).classList.add('active');$(name).classList.add('active');if(name==='notes')renderNotes();if(name==='create')tg?.BackButton.hide();else tg?.BackButton.show()}
-  document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));tg?.BackButton.onClick(()=>showTab(reader.hidden?'create':originTab));
+  function showTab(name){quiz.hidden=true;result.hidden=false;reader.hidden=true;editor.hidden=false;window.scrollTo(0,0);document.querySelectorAll('.nav,.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-tab="${name}"]`).classList.add('active');$(name).classList.add('active');if(name==='notes')renderNotes();if(name==='create')tg?.BackButton.hide();else tg?.BackButton.show()}
+  document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));tg?.BackButton.onClick(()=>quiz.hidden?showTab(reader.hidden?'create':originTab):leaveQuiz());
   // Прямые ссылки Telegram и обычные ссылки на разделы.
   const section=tg?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||new URLSearchParams(location.search).get('section')||location.hash.slice(1)
   if(['notes','plans','create'].includes(section))showTab(section)
