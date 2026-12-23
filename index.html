@@ -26,37 +26,50 @@ svg{display:block;width:25px;height:25px;margin:0 auto 7px;stroke:#c6a2ff;fill:n
 .pro h2{color:var(--accent);font-size:32px}.tab.active{animation:appear .24s ease-out}
 @keyframes appear{from{opacity:0;transform:translateY(7px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:var(--bg)}
+:root{--bg:#15141c;--card:#211f2a;--line:#393744;--muted:#b7b4c5;--accent:#deff55;--ink:#191920}
+:root.light{color-scheme:light;--bg:#f7f7fa;--card:white;--line:#dfdfe7;--muted:#625f72;--text:#1e1c29;--accent:#5939bc;--ink:white}
+.app{max-width:580px;padding-inline:20px}.top{margin:8px 0 24px}.top h1{font-size:24px}
+#editor{padding:0;background:none;border:none;box-shadow:none}
+.card{box-shadow:none;border-radius:16px}.sources{margin:0 0 14px}
+.sources>*{background:var(--card);border:1px solid var(--line);border-radius:13px;color:var(--text);font-size:14px;padding:13px 0}
+svg{stroke:currentColor;width:22px;height:22px}
+.primary{color:var(--ink)}.bottom{background:var(--bg)}
+#sourceText{background:var(--card);color:inherit;border:1px solid var(--line);border-radius:15px;width:100%;padding:16px;font-size:16px;resize:vertical;min-height:145px;height:clamp(145px,29dvh,310px)}
+#sourceText:focus{outline:2px solid #a48aef}#sourceText::placeholder{color:var(--muted)}
+#clearText{color:var(--muted)}#editor:has(textarea:placeholder-shown) #clearText{visibility:hidden}
+.quota{margin:10px 0;justify-content:center}.quota span{margin:0}
+details{margin-top:20px;text-align:center}summary{cursor:pointer}
+.pro{background:var(--card);border-color:var(--line)}.pro h2{font-size:24px}
+.nav{font-size:13px;padding:13px 0}.nav.active{color:var(--accent)}
 </style>
 </head>
 <body>
 <main class="app">
-  <header class="top"><div><h1>Умный конспектор</h1><div class="hello" id="hello">Ваш помощник для учебы</div></div><div class="avatar" id="avatar">У</div></header>
+<header class="top"><div><h1>Умный конспектор</h1><div id="hello" class="hello"></div></div></header>
   <section id="create" class="tab active">
-<div class="quota"><span id="remaining"></span><i></i><i></i></div>
-<div class="card" id="editor"><h2>Новый конспект</h2>
+
+<div class="card" id="editor">
 <div class="sources">
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4"/></svg>PDF<input id="pdfInput" type="file" accept="application/pdf"></label>
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4 M7 6v12 M12 2v20 M17 6v12 M21 10v4"/></svg>Аудио<input id="audioInput" type="file" accept="audio/*"></label>
 <button id="recordBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4"/></svg>Голос</button></div>
-<div class="small">Аудио до 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</div>
+
 <div class="file-name" id="fileName"></div>
 <div class="row" style="justify-content:space-between;margin-top:16px"><label for="sourceText">Текст лекции</label><button id="clearText">Очистить</button></div>
 
 
-<textarea id="sourceText" rows="6" placeholder="Вставьте текст или выберите источник выше…" style="width:100%;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);resize:vertical"></textarea>
-      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button>
+<textarea id="sourceText" placeholder="Вставь текст лекции или выбери файл выше"></textarea>
+      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
     </div><div id="result"></div>
   </section>
   <section id="notes" class="tab"><h2>Мои конспекты</h2><div id="notesList"></div></section>
 <section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки и ключевые термины</p></div><div class="card pro"><h2>PRO</h2><div class="price">249 ₽ <small>/ мес.</small></div><p>Безлимитные конспекты и экспорт в TXT</p><button class="primary" id="buyBtn">Купить PRO</button><p>Скоро. Оплата пока отключена.</p></div><p class="small">Пока идёт тестирование, экспорт доступен всем.</p></section>
-</main><nav class="bottom"><button class="nav active" data-tab="create"><span>⊕</span>Создать</button><button class="nav" data-tab="notes"><span>▤</span>Мои конспекты</button><button class="nav" data-tab="plans"><span>◇</span>Тарифы</button></nav>
+</main><nav class="bottom"><button class="nav active" data-tab="create">Создать</button><button class="nav" data-tab="notes">Мои конспекты</button><button class="nav" data-tab="plans">Тарифы</button></nav>
 <script type="module">
   const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
   function theme(){
-    const light=tg?.colorScheme==='light'&&tg.initData
-    document.body.style.background=light?'var(--tg-theme-bg-color,#f3efff)':''
-    document.querySelector('.top').style.color=light?'var(--tg-theme-text-color,#20152e)':''
-    document.querySelectorAll('.hello,.quota,.tab>h2,.tab>.small,#notesList>p').forEach(el=>el.style.color=light?'var(--tg-theme-text-color,#20152e)':'')
+    document.documentElement.classList.toggle('light',!!tg?.initData&&tg.colorScheme==='light')
   }
   theme()
   tg?.onEvent('themeChanged',theme)
@@ -64,9 +77,8 @@ svg{display:block;width:25px;height:25px;margin:0 auto 7px;stroke:#c6a2ff;fill:n
   function quota(){
     const left=Math.max(0,2-used(new Date().toDateString(),read()))
     $('remaining').textContent='Сегодня осталось '+left+' из 2'
-    document.querySelectorAll('.quota i').forEach((x,i)=>x.classList.toggle('on',i<left))
   }
-  const user=tg?.initDataUnsafe?.user; if(user){hello.textContent=`Привет, ${user.first_name}!`;avatar.textContent=(user.first_name[0]||'У').toUpperCase()}
+  const user=tg?.initDataUnsafe?.user; if(user){hello.textContent=`Привет, ${user.first_name}!`;}
   const stop=new Set('и в во не что он на я с со как а то все она так его но да ты к у же вы за бы по только ее мне было вот от меня еще нет о из ему теперь когда даже ну вдруг ли если уже или ни быть был него до вас нибудь опять уж вам ведь там потом себя ничего ей может они тут где есть надо ней для мы тебя их чем была сам чтобы без будто чего раз тоже себе под пода это этот эта эти'.split(' '));
   const status=document.getElementById("status");const $=id=>document.getElementById(id); let pdfText='';
   function sentences(t){return (t.replace(/\s+/g,' ').match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[]).map(x=>x.trim()).filter(x=>x.length>5)}
@@ -268,4 +280,7 @@ svg{display:block;width:25px;height:25px;margin:0 auto 7px;stroke:#c6a2ff;fill:n
   setInterval(quota,60000)
   function showTab(name){document.querySelectorAll('.nav,.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-tab="${name}"]`).classList.add('active');$(name).classList.add('active');if(name==='notes')renderNotes();if(name==='create')tg?.BackButton.hide();else tg?.BackButton.show()}
   document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));tg?.BackButton.onClick(()=>showTab('create'));buyBtn.onclick=()=> (tg?.isVersionAtLeast('6.2')?tg.showAlert.bind(tg):alert)('Покупка PRO будет доступна в следующей версии.');
+  // Прямые ссылки Telegram и обычные ссылки на разделы.
+  const section=tg?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||new URLSearchParams(location.search).get('section')||location.hash.slice(1)
+  if(['notes','plans','create'].includes(section))showTab(section)
 </script></body></html>
