@@ -61,11 +61,13 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 #voiceMeter progress{display:block;width:100%;height:7px;border:0;border-radius:8px;overflow:hidden;background:var(--line);accent-color:var(--accent)}
 #voiceMeter progress::-webkit-progress-bar{background:var(--line)}
 #voiceMeter progress::-webkit-progress-value{background:var(--accent);border-radius:8px;transition:width .25s linear}
+#admin[hidden]{display:none}#admin summary{cursor:pointer;color:var(--accent);font-weight:700}#admin table{width:100%;margin:12px 0;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}#admin :is(th,td){padding:6px 0}#admin :is(th,td):first-child{text-align:left}#bars{display:flex;align-items:end;gap:4px;text-align:center;font-size:11px}#bars div{flex:1}#bars i{display:block;background:var(--accent);border-radius:5px;margin:5px auto;width:64%}
 </style>
 </head>
 <body>
 <main class="app">
 <header class="top"><div><h1>Умный конспектор</h1><div id="hello" class="hello"></div></div></header>
+<details class="card" id="admin" hidden><summary>Статистика</summary><div id="figures"></div><button id="refreshStats" class="secondary">Обновить</button></details>
   <section id="create" class="tab active">
 
 <div class="card" id="editor">
@@ -430,6 +432,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const current=read(),nowCount=used(day,current)
     if(!unlimited&&nowCount>=2)return status.textContent='Дневной лимит исчерпан.'
     if(!save([n,...current]))return
+    if(crypto.randomUUID)statsEvent("note_"+crypto.randomUUID())
     if(!unlimited)localStorage.smartUsage=JSON.stringify({day,count:nowCount+1})
     quota()
     status.textContent=unlimited?'Сохранено · Безлимит':'Сохранено. Осталось сегодня — '+(1-nowCount)
@@ -656,4 +659,36 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     if(!unlimited)try{cloud?.getItem(flag,(err,value)=>{if(!err&&value==='1')enable()})}catch{}
   }
   activateUnlimited()
+  // Для статистики передаём только тип события и случайный номер, без содержания конспекта.
+  async function statsEvent(event){
+    if(!tg?.initData)return
+    try{
+      const response=await fetch('https://ymkonspekt-menu.ivanlate123.workers.dev/stats?event='+event,{
+        method:'POST',headers:{'X-Telegram-Init-Data':tg.initData},keepalive:true
+      })
+      if(event.startsWith('note_'))return
+      if(response.status!==200){
+        if(event==='refresh'||tg.initDataUnsafe?.start_param?.startsWith('stats_'))status.textContent=response.status===204?'Статистика доступна только владельцу.':'Не удалось получить статистику. Открой приложение заново.'
+        return
+      }
+      const {all,week}=await response.json()
+      const days=Array.from({length:7},(_,i)=>{
+        const day=new Date(Date.parse(all.today)+(i-6)*86400000).toISOString().slice(0,10)
+        return week.find(x=>x.day===day)||{day,users:0,notes:0,briefs:0}
+      })
+      const fmt=d=>d.slice(8)+'.'+d.slice(5,7)
+      const today=days[6],max=Math.max(1,...days.map(d=>d.users))
+      const columns=days.map(d=>'<div><b>'+d.users+'</b><i style="height:'+Math.max(2,54*d.users/max)+'px"></i>'+fmt(d.day)+'</div>').join('')
+      const row=(name,key)=>'<tr><td>'+name+'</td><td>'+today[key]+'</td><td>'+all[key]+'</td></tr>'
+      $('figures').innerHTML='<table><tr><th>Показатель</th><th>Сегодня</th><th>Всего</th></tr>'+row('Пользователи','users')+row('Конспекты','notes')+row('Выжимки в чате','briefs')+'</table><h3>Активные за 7 дней</h3><div id="bars">'+columns+'</div><p class="small">По дням · МСК · с '+fmt(all.since)+'.'+all.since.slice(0,4)+'<br>Учитываются открытия приложения и сообщения боту, включая твои. Один аккаунт за день считается один раз.</p>'
+      $('admin').hidden=false
+      if(event==='open'&&tg.initDataUnsafe?.start_param?.startsWith('stats_'))$('admin').open=true
+    }catch{if(event==='refresh')$('refreshStats').textContent='Повторить обновление'}
+  }
+  $('refreshStats').onclick=async e=>{
+    const b=e.currentTarget
+    b.disabled=true;b.textContent='Обновляю…'
+    try{await statsEvent('refresh')}finally{b.disabled=false;if(b.textContent==='Обновляю…')b.textContent='Обновить'}
+  }
+  statsEvent('open')
 </script></body></html>
