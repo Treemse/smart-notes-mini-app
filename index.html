@@ -79,6 +79,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4"/></svg>PDF / фото<input id="pdfInput" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4 M7 6v12 M12 2v20 M17 6v12 M21 10v4"/></svg>Аудио<input id="audioInput" type="file" accept="audio/*"></label>
 <button id="recordBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4"/></svg>Голос</button></div>
+<p class="small" id="limits">Текст от 80 знаков · фото до 20 МБ<br>Аудио до 10 минут и 50 МБ</p>
 <div id="voiceMeter" hidden><div><span id="voiceTime">00:00</span><span>10:00</span></div><progress id="voiceBar" aria-label="Длительность записи" value="0" max="600"></progress></div>
 
 <div id="attachment" hidden><div><strong id="fileName"></strong><small id="meta"></small></div><button id="removeSource" aria-label="Убрать материал">×</button></div>
@@ -88,10 +89,10 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 
 <textarea id="sourceText" placeholder="Вставь текст лекции или выбери файл выше"></textarea></details>
 <div class="small" id="privacyAI"></div>
-<label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
+<label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Нужно ли что-то устанавливать?</summary><p>Нет. Для PDF с текстом и вставленного текста достаточно интернета. Для фото и речи приложение само загрузит распознавание. В первый раз лучше использовать Wi-Fi. Звук остаётся на устройстве. Если телефон не справляется, вставь текст.</p></details>
     </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div><div class="card" id="quiz" hidden aria-live="polite"></div></section>
   </section>
-  <section id="notes" class="tab"><h2>Мои конспекты</h2><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><label class="compact">Предмет<select id="subject"><option value="">Все</option></select></label><div id="notesList"></div></section>
+  <section id="notes" class="tab"><h2>Мои конспекты</h2><p class="small">Конспекты хранятся на этом устройстве. Скачай важные в Word до очистки данных.</p><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><label class="compact">Предмет<select id="subject"><option value="">Все</option></select></label><div id="notesList"></div></section>
 <section id="plans" class="tab"><h2>Тарифы</h2><div class="card" id="planInfo"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки для повторения</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт DOCX доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
 </main><nav class="bottom"><button class="nav active" data-tab="create">Создать</button><button class="nav" data-tab="notes">Мои конспекты</button><button class="nav" data-tab="plans">Тарифы</button></nav>
 <script type="module">
@@ -237,11 +238,11 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       })
       const {data}=await worker.recognize(canvas)
       if(!data.text.trim()){status.textContent='Не вижу текста. Попробуй более чёткое фото.';return}
-      sourceText.value=[sourceText.value.trim(),data.text.trim()].filter(Boolean).join('\n')
+      sourceText.value=data.text.trim()
       status.textContent='Проверь распознанный текст перед созданием конспекта.'
     }finally{await worker?.terminate()}
   }
-  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;const before=sourceText.value;status.textContent='Извлекаю текст из PDF…';try{if(f.type.startsWith("image/")){await photoText(f);if(sourceText.value!==before)attached(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;attached(f,pdf.numPages)}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
+  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!replaceSource()){pdfInput.value='';return}lock(true);$('stopJob').hidden=true;const before=sourceText.value;status.textContent='Извлекаю текст из PDF…';try{if(f.type.startsWith("image/")){await photoText(f);if(sourceText.value!==before)attached(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n'}if(!out.trim()){status.textContent='В PDF нет текстового слоя. Загрузи снимок страницы через «PDF / фото».';return}sourceText.value=out;attached(f,pdf.numPages)}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
   // Модель работает в отдельном потоке. Звук остаётся на устройстве.
   function speechWorker(){
     let model
@@ -308,7 +309,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
           if(data.error)return fail()
           if(data.msg){status.textContent=data.msg;return}
           if(!data.text)return finish('Речь не обнаружена.')
-          sourceText.value=[sourceText.value.trim(),data.text].filter(Boolean).join('\n')
+          sourceText.value=data.text.trim()
           attached({name:file.displayName||file.name,size:file.size})
           finish('')
         }
@@ -320,11 +321,13 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const file=audioInput.files[0]
     if(!file)return
     audioInput.value=''
+    if(!replaceSource())return
     file.displayName=file.name
     transcribe(file)
   }
   recordBtn.onclick=async()=>{
     if(rec){if(rec.state==='recording')rec.stop();return}
+    if(!replaceSource())return
     lock(true)
     $('stopJob').hidden=true
     let stream
@@ -374,9 +377,14 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     attachment.hidden=false
     original.open=false
     $('sourceLabel').textContent='Посмотреть исходный текст'
-    status.textContent=''
+    status.textContent=sourceText.value.trim().length<80?'Мало текста. Добавь материал до 80 знаков.':tg?.initData&&sourceText.value.trim().length>30000?'В материале '+sourceText.value.trim().length+' знаков. Выбери фрагмент до 30 000.':file.type?.startsWith('image/')?'Проверь распознанный текст перед отправкой.':''
   }
   original.ontoggle=()=>{if(original.open&&attachment.hidden)sourceText.focus()}
+  function replaceSource(){
+    if(sourceText.value.trim()&&!confirm('Заменить текущий материал? Несохранённый текст будет удалён.'))return false
+    clearSource()
+    return true
+  }
   function clearSource(){
     sourceText.value=pdfInput.value=fileName.textContent=status.textContent=''
     attachment.hidden=true
@@ -400,14 +408,35 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const offset=pass.day===day?pass.previous:0
     return Math.max(0,counter.day===day?counter.count:0,list.filter(n=>n.day===day).length-offset)
   }
-  $('privacyAI').textContent=tg?.initData?'При создании конспекта текст обрабатывает Cloudflare Workers AI.':'В браузере текст обрабатывается на устройстве. Для ИИ открой приложение в Telegram.'
+  if(tg?.initData)$('limits').innerHTML='Текст и PDF · 80–30 000 знаков<br>Фото до 20 МБ · аудио до 10 мин и 50 МБ'
+  $('privacyAI').textContent=tg?.initData?'Текст отправится в Cloudflare Workers AI. Удали личные данные перед отправкой.':'В браузере текст обрабатывается на устройстве. Для ИИ открой приложение в Telegram.'
   makeBtn.onclick=async()=>{
+    if(makeBtn.disabled)return
     const input=sourceText.value.trim(),day=new Date().toDateString(),list=read(),count=used(day,list)
-    if(input.length<80)original.open=true; if(input.length<80)return status.textContent='Нужно минимум 80 символов текста.'
+    if(input.length<80){original.open=true;return status.textContent='Нужно минимум 80 знаков. Сейчас '+input.length+'.'}
+    if(tg?.initData&&input.length>30000){original.open=true;return status.textContent='Выбери фрагмент до 30 000 знаков. Лимит не списан.'}
+    let fingerprint
+    if(tg?.initData&&crypto.subtle){
+      if(makeBtn.disabled)return
+      lock(true)
+      $('stopJob').hidden=true
+      try{
+        const normalized=input.replace(/\s+/g,' ')
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode($('sizeNote').value+' '+normalized))
+        fingerprint=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
+      }catch{}finally{lock(false)}
+      const prior=fingerprint&&read().find(n=>n.day===day&&n.fingerprint===fingerprint)
+      if(prior){
+        clearSource()
+        renderNote(prior)
+        $('download').insertAdjacentHTML('beforebegin','<p class="small">Открыт готовый конспект. Попытка не списана.</p>')
+        return
+      }
+    }
     if(!unlimited&&count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
     let data
     if(tg?.initData){
-      if(input.length>30000)return status.textContent='Выбери фрагмент до 30 000 знаков. Лимит не списан.'
+      
       lock(true)
       $('stopJob').hidden=true
       status.textContent='Составляю конспект и карточки…'
@@ -420,15 +449,17 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         if(r.status===403)return status.textContent='Открой приложение заново через бота.'
         if(!r.ok)throw Error()
         data=await r.json()
+        if(!data?.summary||!data.points?.length||!Array.isArray(data.cards))throw Error()
       }catch{
-        return status.textContent='ИИ сейчас недоступен. Лимит не списан. Повтори позже.'
+        return status.textContent='ИИ не ответил. Текст остался в форме, попытка не списана. Попробуй позже.'
       }finally{clearTimeout(timeout);lock(false)}
     }else data=summarize(input)
     if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
-    const n={id:Date.now(),title:fileName.textContent.replace(/\.[a-z0-9]+$/i,'')||data.points[0]?.heading||data.points.find(p=>p.term)?.term||'Конспект от '+new Date().toLocaleDateString('ru-RU'),date:new Date().toLocaleString('ru-RU'),day,...data}
+    const n={id:Date.now(),fingerprint,title:fileName.textContent.replace(/\.[a-z0-9]+$/i,'')||data.points[0]?.heading||data.points.find(p=>p.term)?.term||'Конспект от '+new Date().toLocaleDateString('ru-RU'),date:new Date().toLocaleString('ru-RU'),day,...data}
     const current=read(),nowCount=used(day,current)
     if(!unlimited&&nowCount>=2)return status.textContent='Дневной лимит исчерпан.'
     if(!save([n,...current]))return
+    clearSource()
     if(crypto.randomUUID)statsEvent("note_"+crypto.randomUUID())
     if(!unlimited)localStorage.smartUsage=JSON.stringify({day,count:nowCount+1})
     quota()
@@ -560,7 +591,11 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       seen.add(clean(q));answers.add(key)
     }
     const cards=n.cards.filter(c=>c.q&&c.a&&c.a.length<280&&!c.q.includes('____'))
-    for(const c of cards)add(c.q,c.a,cards.map(x=>x.a))
+    for(const c of cards){
+      const choices=Array.isArray(c.wrong)?c.wrong.filter(x=>typeof x==='string'&&x.trim()):[]
+      add(c.q,c.a,choices.length>=2?choices:cards.map(x=>x.a))
+    }
+    if(n.ai&&rows.length>=2)return shuffled(rows)
     const points=pointsOf(n)
     const titles=points.map(p=>p.heading).filter(Boolean)
     const sentences=points.flatMap(p=>p.s.split(/(?<=[.!?])\s+/).map(s=>({s:s.trim(),h:p.heading}))).filter(x=>x.s.length>=24&&x.s.length<=250)
