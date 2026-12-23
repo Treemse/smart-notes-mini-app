@@ -87,7 +87,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div></section>
   </section>
   <section id="notes" class="tab"><h2>Мои конспекты</h2><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><label class="compact">Предмет<select id="subject"><option value="">Все</option></select></label><div id="notesList"></div></section>
-<section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки для повторения</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт Word и TXT доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
+<section id="plans" class="tab"><h2>Тарифы</h2><div class="card" id="planInfo"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки для повторения</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт DOCX доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
 </main><nav class="bottom"><button class="nav active" data-tab="create">Создать</button><button class="nav" data-tab="notes">Мои конспекты</button><button class="nav" data-tab="plans">Тарифы</button></nav>
 <script type="module">
   const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
@@ -97,7 +97,13 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   theme()
   tg?.onEvent('themeChanged',theme)
   document.querySelectorAll('.drop').forEach(l=>l.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();l.querySelector('input').click()}})
+  let unlimited=false
   function quota(){
+    if(unlimited){
+      $('remaining').textContent='Безлимит · ∞'
+      $('planInfo').innerHTML='<h3>Безлимит</h3><span class="muted">Ваш тариф</span><p>Создавай конспекты без дневного лимита. Для ИИ действует общая квота Cloudflare.</p>'
+      return
+    }
     const left=Math.max(0,2-used(new Date().toDateString(),read()))
     $('remaining').textContent='Сегодня осталось '+left+' из 2'
   }
@@ -399,7 +405,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   makeBtn.onclick=async()=>{
     const input=sourceText.value.trim(),day=new Date().toDateString(),list=read(),count=used(day,list)
     if(input.length<80)original.open=true; if(input.length<80)return status.textContent='Нужно минимум 80 символов текста.'
-    if(count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
+    if(!unlimited&&count>=2)return status.textContent='Сегодня вы создали оба бесплатных конспекта. Попробуйте завтра.'
     let data
     if(useAI.checked&&tg?.initData){
       if(input.length>30000)return status.textContent='Для ИИ выбери фрагмент до 30 000 знаков или отключи ИИ.'
@@ -422,11 +428,11 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
     const n={id:Date.now(),title:fileName.textContent.replace(/\.[a-z0-9]+$/i,'')||data.points[0]?.heading||data.points.find(p=>p.term)?.term||'Конспект от '+new Date().toLocaleDateString('ru-RU'),date:new Date().toLocaleString('ru-RU'),day,...data}
     const current=read(),nowCount=used(day,current)
-    if(nowCount>=2)return status.textContent='Дневной лимит исчерпан.'
+    if(!unlimited&&nowCount>=2)return status.textContent='Дневной лимит исчерпан.'
     if(!save([n,...current]))return
-    localStorage.smartUsage=JSON.stringify({day,count:nowCount+1})
+    if(!unlimited)localStorage.smartUsage=JSON.stringify({day,count:nowCount+1})
     quota()
-    status.textContent='Сохранено. Осталось сегодня — '+(1-nowCount)
+    status.textContent=unlimited?'Сохранено · Безлимит':'Сохранено. Осталось сегодня — '+(1-nowCount)
     renderNote(n)
   }
   function pointsOf(n){return n.points||[{s:n.summary}]}
@@ -627,4 +633,27 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     status.textContent='Доступны две тестовые попытки. Сохранённые конспекты на месте.'
   }
   activateTest()
+  // Личный безлимит снимает только локальное ограничение на создание записей.
+  async function activateUnlimited(){
+    if(!tg?.initData||!Number.isSafeInteger(user?.id))return
+    const flag='unlimitedV1',storageKey=flag+'_'+user.id
+    function enable(){
+      unlimited=true
+      quota()
+      try{localStorage.setItem(storageKey,'1')}catch{}
+    }
+    const cloud=tg.isVersionAtLeast?.('6.9')?tg.CloudStorage:null
+    if(localStorage.getItem(storageKey)==='1')enable()
+    if(/^unlimited_[a-f0-9]{40}$/.test(section)){
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(section))
+      if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')==='3b452cea6a33c570d8c5ca764c727284c435330e3194e371714539bd7ed095b8'){
+        enable()
+        status.textContent='Безлимит активирован'
+        try{cloud?.setItem(flag,'1',()=>{})}catch{}
+        return
+      }
+    }
+    if(!unlimited)try{cloud?.getItem(flag,(err,value)=>{if(!err&&value==='1')enable()})}catch{}
+  }
+  activateUnlimited()
 </script></body></html>
