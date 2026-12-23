@@ -45,6 +45,9 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
 #findNote{width:100%;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:inherit;font-size:16px}
 #result h3,#restart{margin-top:18px}#progress{color:var(--muted)}#deck .row button{flex:1;min-height:44px}
 #deck [data-know]{background:var(--accent);color:var(--ink)}#result{scroll-margin:16px}
+.compact{display:flex;align-items:center;justify-content:space-between;color:var(--muted);margin:10px 0;font-size:14px}
+.compact[hidden]{display:none}select{font:inherit;max-width:68%;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+article.card{position:relative}article details{text-align:right;margin:0}article summary{position:absolute;right:18px;top:18px;color:var(--muted)}article h3{padding-right:70px}article details .row{margin-top:10px}
 </style>
 </head>
 <body>
@@ -54,7 +57,7 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
 
 <div class="card" id="editor">
 <div class="sources">
-<label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4"/></svg>PDF<input id="pdfInput" type="file" accept="application/pdf"></label>
+<label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4"/></svg>PDF / фото<input id="pdfInput" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4 M7 6v12 M12 2v20 M17 6v12 M21 10v4"/></svg>Аудио<input id="audioInput" type="file" accept="audio/*"></label>
 <button id="recordBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4"/></svg>Голос</button></div>
 
@@ -63,10 +66,10 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
 
 
 <textarea id="sourceText" placeholder="Вставь текст лекции или выбери файл выше"></textarea>
-      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
+<label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Как работает аудио?</summary><p>До 10 минут и 50 МБ. При первом запуске Whisper загрузит модель по сети. Звук остаётся на устройстве.</p></details>
     </div><div id="result"></div>
   </section>
-  <section id="notes" class="tab"><h2>Мои конспекты</h2><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><div id="notesList"></div></section>
+  <section id="notes" class="tab"><h2>Мои конспекты</h2><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><label class="compact">Предмет<select id="subject"><option value="">Все</option></select></label><div id="notesList"></div></section>
 <section id="plans" class="tab"><h2>Тарифы</h2><div class="card"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки и ключевые термины</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт TXT доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
 </main><nav class="bottom"><button class="nav active" data-tab="create">Создать</button><button class="nav" data-tab="notes">Мои конспекты</button><button class="nav" data-tab="plans">Тарифы</button></nav>
 <script type="module">
@@ -112,7 +115,7 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
       const unique=new Set(r.tokens.map(key))
       r.score=[...unique].reduce((v,k)=>v+Math.log1p(freq.get(k).count),0)/Math.sqrt(1+r.tokens.length)+(r.def?3:0)+(r.ds.length?2:0)
     }
-    const selected=rows.sort((a,b)=>b.score-a.score).slice(0,7).sort((a,b)=>a.i-b.i)
+    const selected=rows.sort((a,b)=>b.score-a.score).slice(0,Number($('sizeNote').value)).sort((a,b)=>a.i-b.i)
     const cards=[]
     for(const {s,def,ds,tokens} of selected){
       if(def){cards.push({q:'Что такое «'+def[1]+'»?',a:def[2]});continue}
@@ -123,7 +126,38 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
     }
     return {summary:selected.map(r=>r.s).join(' '),terms,cards,dates:[...dates].slice(0,12),definitions:definitions.slice(0,5)}
   }
-  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;fileName.textContent=`Выбран файл: ${f.name}`;status.textContent='Извлекаю текст из PDF…';try{const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str).join(' ')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;status.textContent=`Готово: ${pdf.numPages} стр.`}catch(e){status.textContent='Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
+  // Снимки обрабатываются локально, движок и словари загружаются по запросу.
+  async function photoText(file){
+    if(file.size>20*1024*1024)throw Error()
+    status.textContent='Загружаю распознавание текста…'
+    const bitmap=await createImageBitmap(file)
+    const scale=Math.min(1,2200/Math.max(bitmap.width,bitmap.height))
+    const canvas=document.createElement('canvas')
+    canvas.width=bitmap.width*scale
+    canvas.height=bitmap.height*scale
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='white'
+    ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)
+    bitmap.close()
+    if(!window.Tesseract)await new Promise((ok,fail)=>{
+      const script=document.createElement('script')
+      script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
+      script.onload=ok;script.onerror=fail;document.head.append(script)
+    })
+    let worker
+    try{
+      worker=await window.Tesseract.createWorker('rus+eng',1,{
+        langPath:'https://tessdata.projectnaptha.com/4.0.0',
+        logger:p=>{if(p.status==='recognizing text')status.textContent='Читаю фото · '+Math.round(p.progress*100)+'%'}
+      })
+      const {data}=await worker.recognize(canvas)
+      if(!data.text.trim()){status.textContent='Не вижу текста. Попробуй более чёткое фото.';return}
+      sourceText.value=[sourceText.value.trim(),data.text.trim()].filter(Boolean).join('\n')
+      status.textContent='Проверь распознанный текст перед созданием конспекта.'
+    }finally{await worker?.terminate()}
+  }
+  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);$('stopJob').hidden=true;fileName.textContent=`Выбран файл: ${f.name}`;status.textContent='Извлекаю текст из PDF…';try{if(f.type.startsWith("image/")){await photoText(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str).join(' ')+'\n'}if(!out.trim()){status.textContent='В PDF нет текста. Для сканов требуется распознавание.';return}sourceText.value=out;status.textContent=`Готово: ${pdf.numPages} стр.`}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
   // Модель работает в отдельном потоке. Звук остаётся на устройстве.
   function speechWorker(){
     let model
@@ -279,6 +313,7 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
   function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
   const normalize=s=>s.toLowerCase().replace(/ё/g,'е')
   $('findNote').oninput=renderNotes
+  $('subject').onchange=renderNotes
   function facts(n){
     return (n.dates?.length?'<h3>Даты</h3>'+escapeHtml(n.dates.join(' · ')):'')+
       (n.definitions?.length?'<h3>Определения</h3>'+n.definitions.map(d=>'<p>'+escapeHtml(d)+'</p>').join(''):'')
@@ -315,17 +350,36 @@ details{margin-top:20px;text-align:center}summary{cursor:pointer}
   }
   function renderNotes(){
     const q=normalize($('findNote').value.trim())
-    const list=read().filter(n=>normalize([titleOf(n),n.date,n.summary,...n.terms,...(n.dates||[]),...(n.definitions||[]),...n.cards.flatMap(c=>[c.q,c.a])].join(' ')).includes(q))
+    const all=read(),filter=$('subject'),selected=filter.value
+    const subjects=[...new Set(all.map(n=>n.subject).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'))
+    filter.replaceChildren(new Option('Все',''),...subjects.map(x=>new Option(x,x)))
+    if(subjects.includes(selected))filter.value=selected
+    filter.parentElement.hidden=!subjects.length
+    const list=all.filter(n=>(!filter.value||n.subject===filter.value)&&normalize([n.subject,titleOf(n),n.date,n.summary,...n.terms,...(n.dates||[]),...(n.definitions||[]),...n.cards.flatMap(c=>[c.q,c.a])].join(' ')).includes(q))
     notesList.innerHTML=list.length?'':q?'<p>Совпадений нет. Попробуй другое слово.</p>':'<p>Пока нет конспектов. Начните на вкладке «Создать».</p>'
     for(const n of list){
       const box=document.createElement('article')
       box.className='card'
-      box.innerHTML='<h3>'+escapeHtml(titleOf(n))+'</h3><p class="muted">'+escapeHtml(n.terms.slice(0,4).join(' · '))+'</p><div class="row"></div>'
+      box.innerHTML='<h3>'+escapeHtml(titleOf(n))+'</h3><p class="muted">'+(n.subject?escapeHtml(n.subject)+' · ':'')+escapeHtml(n.terms.slice(0,4).join(' · '))+'</p><div class="row"></div>'
+      let target=box.lastChild
       function action(label,fn,style='secondary'){
         const b=document.createElement('button')
-        b.className=style;b.textContent=label;b.onclick=fn;box.lastChild.append(b)
+        b.className=style;b.textContent=label;b.onclick=fn;target.append(b)
       }
       action('Открыть',()=>{showTab('create');renderNote(n)})
+      const more=document.createElement('details')
+      more.innerHTML='<summary>Ещё</summary><div class="row"></div>'
+      box.append(more)
+      target=more.lastChild
+      action(n.subject?'Сменить предмет':'В папку',()=>{
+        const value=prompt('Название предмета. Оставь пустым, чтобы убрать из папки.',n.subject||'')
+        if(value===null)return
+        const fresh=read(),item=fresh.find(v=>v.id===n.id)
+        if(!item)return renderNotes()
+        item.subject=value.trim().slice(0,40)
+        filter.value=''
+        save(fresh)
+      })
       action('Скачать TXT',()=>exportNote(n))
       action('Переименовать',()=>{
         const name=prompt('Название конспекта',titleOf(n))?.trim()
