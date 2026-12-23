@@ -56,6 +56,11 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 #original summary::-webkit-details-marker{display:none}#reader[hidden],#editor[hidden]{display:none}
 #original:not([open]) > :not(summary){display:none}
 .reading{font-size:16px;line-height:1.6;border-bottom:1px solid var(--line);padding-bottom:6px}.reading p{margin:14px 0}.reading strong{color:var(--accent)}
+#voiceMeter{margin:14px 2px 6px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#voiceMeter>div{display:flex;justify-content:space-between;margin-bottom:7px}
+#voiceMeter progress{display:block;width:100%;height:7px;border:0;border-radius:8px;overflow:hidden;background:var(--line);accent-color:var(--accent)}
+#voiceMeter progress::-webkit-progress-bar{background:var(--line)}
+#voiceMeter progress::-webkit-progress-value{background:var(--accent);border-radius:8px;transition:width .25s linear}
 </style>
 </head>
 <body>
@@ -68,6 +73,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4"/></svg>PDF / фото<input id="pdfInput" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4 M7 6v12 M12 2v20 M17 6v12 M21 10v4"/></svg>Аудио<input id="audioInput" type="file" accept="audio/*"></label>
 <button id="recordBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4"/></svg>Голос</button></div>
+<div id="voiceMeter" hidden><div><span id="voiceTime">00:00</span><span>10:00</span></div><progress id="voiceBar" aria-label="Длительность записи" value="0" max="600"></progress></div>
 
 <div id="attachment" hidden><div><strong id="fileName"></strong><small id="meta"></small></div><button id="removeSource" aria-label="Убрать материал">×</button></div>
 <details id="original"><summary id="sourceLabel">Вставить текст</summary>
@@ -104,7 +110,8 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const key=w=>w.toLowerCase().replace(/ё/g,'е').replace(/^(.{4,}?)(иями|ами|ями|иями|ого|ому|ыми|ими|ах|ях|ов|ев|ам|ям|ом|ем|ой|ая|ые|ый|ий|ую|а|я|ы|и|у|е)$/,'$1')
     const words=s=>(s.match(/[А-Яа-яЁёA-Za-z]+(?:-[А-Яа-яЁёA-Za-z]+)*/g)||[]).filter(w=>/^[А-ЯA-Z]{2,}$/.test(w)||w.length>3&&!stop.has(w.toLowerCase())&&!ignored.has(w.toLowerCase())&&!/(ется|ются|ится|утся|ать|ить|овать|ают|яют|али|или|енно)$/i.test(w))
     // Убираем повторные колонтитулы и восстанавливаем строки PDF.
-    const raw=t.replace(/Из\s+-\s+за/gi,m=>m.replace(/\s+/g,'')).replace(/топ\s*-\s+менедж/gi,'топ-менедж').replace(/[ \t]+([.,:;!?])/g,'$1').replace(/\r/g,'').replace(/([а-яёa-z])[-­]\s*\n\s*([а-яёa-z])/g,'$1$2').split('\n').map(l=>l.trim().replace(/\s+/g,' '))
+    const slides=/слайд\s+\d+\s*\/\s*\d+/i.test(t)
+    const raw=t.replace(/слайд\s+\d+\s*\/\s*\d+/gi,'\n\n').replace(/(\d)\s+[–—]\s+(?=\d)/g,'$1–').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/Из\s+-\s+за/gi,m=>m.replace(/\s+/g,'')).replace(/топ\s*-\s+менедж/gi,'топ-менедж').replace(/[ \t]+([.,:;!?])/g,'$1').replace(/\r/g,'').replace(/([а-яёa-z])[-­]\s*\n\s*([а-яёa-z])/g,'$1$2').split('\n').map(l=>l.trim().replace(/\s+/g,' '))
     const counts=new Map()
     for(const l of raw)counts.set(l,(counts.get(l)||0)+1)
     const clean=raw.filter(l=>!(/^(?:(?:стр\.?|страница|слайд)\s*)?\d{1,3}(?:\s*(?:из|\/)\s*\d+)?$|^(?:спасибо за внимание|план лекции|содержание|литература|список литературы|контрольные вопросы|https?:\/\/|www\.)/i.test(l)||l.length<65&&counts.get(l)>2&&!/[.!?]$/.test(l)))
@@ -130,6 +137,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       for(let s of body.split(/(?<=[.!?;])\s+(?=[«"А-ЯЁA-Z0-9])/)){
         s=s.replace(/․/g,'.').replace(/^\d{1,2}[.)]\s+/,'').trim()
         if(s.length<14||s.length>650||/^(\s*рис\.|таблица \d|см\.|вопросы для|цель занятия|copyright|©)/i.test(s)||s.includes('http')||s.endsWith('?'))continue
+        if(slides&&!/[.!?]$/.test(s)&&s.length<100&&/^(методология|обоснование проекта|структура работы)/i.test(s))continue
         const norm=s.toLowerCase().replace(/[^а-яёa-z0-9]/g,'')
         if(seen.has(norm))continue
         seen.add(norm)
@@ -141,6 +149,15 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         rows.push({s,i:rows.length,heading:p.heading,tokens,keys,def,ds})
       }
     }
+    // Сохраняем связанные пункты короткого списка вместе.
+    for(let i=rows.length-1;i>0;i--){
+      const a=rows[i-1],b=rows[i]
+      if(slides&&a.heading===b.heading&&/^(ЗАДАЧИ|МЕТОДЫ)/i.test(a.heading)&&a.s.length+b.s.length<590){
+        a.s+=' '+b.s
+        for(const k of b.keys)a.keys.add(k)
+        rows.splice(i,1)
+      }
+    }
     // Учитываем повторяемость темы, связь причин и следствий и охват разделов.
     const limit=Number($('sizeNote').value),selected=[],covered=new Set()
     for(const r of rows){
@@ -148,12 +165,17 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       r.zone=r.heading||Math.floor(r.i*limit/rows.length)
       r.score=topical+(r.def?2:0)+(r.ds.length?1:0)+(/в результате|приводит|обусловлен|поэтому|зависит|позволяет|состоит|называют|таким образом/i.test(r.s)?1.4:0)+
         (r.s.length>=38&&r.s.length<260?1:0)-(/^(это|также|например|он[иа]?|они|данный|при этом)\s/i.test(r.s)?1.3:0)-(r.s.length>360?2:0)
+      if(slides&&!r.heading)r.score-=4
+      if(/^(ЦЕЛЬ|ГИПОТЕЗА|ВЫВОД|РЕЗУЛЬТАТ|ПРАКТИЧЕСКИЙ ПРОДУКТ)/i.test(r.heading))r.score+=6
+      if(/^(АКТУАЛЬНОСТЬ|ЗАДАЧИ|МЕТОДЫ)/i.test(r.heading))r.score+=3
+      if(/^(СТРУКТУРА РАБОТЫ|ИСТОЧНИКИ|АВТОР)/i.test(r.heading))r.score-=6
+      if(/^(если |всего )/i.test(r.s))r.score+=1
       r.penalty=0
     }
     while(selected.length<limit){
       let best,value=-Infinity
       for(const r of rows){
-        const score=r.score-r.penalty+(covered.has(r.zone)?0:1.6)
+        const score=r.score-r.penalty+(covered.has(r.zone)?0:4)
         if(score>value){best=r;value=score}
       }
       if(!best)break
@@ -298,12 +320,13 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     try{
       stream=await navigator.mediaDevices.getUserMedia({audio:true})
       rec=new MediaRecorder(stream)
-      const parts=[],start=Date.now()
+      const parts=[]
       let failed=false
       rec.ondataavailable=e=>parts.push(e.data)
       rec.onerror=()=>{failed=true}
       rec.onstop=()=>{
         clearInterval(timer)
+        $('voiceMeter').hidden=true
         stream.getTracks().forEach(t=>t.stop())
         const file=new Blob(parts,{type:rec.mimeType})
         rec=null
@@ -313,12 +336,17 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         transcribe(file)
       }
       rec.start()
+      const start=Date.now()
+      $('voiceTime').textContent='00:00'
+      $('voiceBar').value=0
+      $('voiceMeter').hidden=false
       recordBtn.disabled=false
       recordBtn.textContent='Стоп'
       status.textContent='Идёт запись…'
       timer=setInterval(()=>{
         const sec=Math.floor((Date.now()-start)/1000)
-        status.textContent='Запись · '+sec+' с из 600'
+        $('voiceBar').value=Math.min(sec,600)
+        $('voiceTime').textContent=[Math.floor(Math.min(sec,600)/60),sec>=600?0:sec%60].map(x=>String(x).padStart(2,'0')).join(':')
         if(sec>=600&&rec.state==='recording')rec.stop()
       },1000)
     }catch{
@@ -357,7 +385,9 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   }
   function used(day,list){
     const counter=JSON.parse(localStorage.smartUsage||'{}')
-    return Math.max(counter.day===day?counter.count:0,list.filter(n=>n.day===day).length)
+    const pass=JSON.parse(localStorage.voiceTestPass||'{}')
+    const offset=pass.day===day?pass.previous:0
+    return Math.max(0,counter.day===day?counter.count:0,list.filter(n=>n.day===day).length-offset)
   }
   const useAI=$('useAI')
   $('aiRow').hidden=!tg?.initData
@@ -516,7 +546,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     filter.replaceChildren(new Option('Все',''),...subjects.map(x=>new Option(x,x)))
     if(subjects.includes(selected))filter.value=selected
     filter.parentElement.hidden=!subjects.length
-    const list=all.filter(n=>(!filter.value||n.subject===filter.value)&&normalize([n.subject,titleOf(n),n.date,n.summary,...n.terms,...(n.dates||[]),...(n.definitions||[]),...n.cards.flatMap(c=>[c.q,c.a])].join(' ')).includes(q))
+    const list=all.filter(n=>(!filter.value||n.subject===filter.value)&&normalize([n.subject,titleOf(n),n.date,n.summary,...(n.terms||[]),...(n.dates||[]),...(n.definitions||[]),...n.cards.flatMap(c=>[c.q,c.a])].join(' ')).includes(q))
     notesList.innerHTML=list.length?'':q?'<p>Совпадений нет. Попробуй другое слово.</p>':'<p>Пока нет конспектов. Начните на вкладке «Создать».</p>'
     for(const n of list){
       const box=document.createElement('article')
@@ -567,4 +597,16 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   // Прямые ссылки Telegram и обычные ссылки на разделы.
   const section=tg?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||new URLSearchParams(location.search).get('section')||location.hash.slice(1)
   if(['notes','plans','create'].includes(section))showTab(section)
+  // Разовая проверка обновления на устройстве без удаления уже созданных записей.
+  async function activateTest(){
+    if(!/^test_[a-f0-9]{24}$/.test(section)||localStorage.voiceTestPass)return
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(section))
+    if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!=='c0b731df095dc813f99aa0ef0874fc2c3a0bf9538e764f9215280205c36c7ffb'||localStorage.voiceTestPass)return
+    const day=new Date().toDateString()
+    localStorage.voiceTestPass=JSON.stringify({day,previous:read().filter(n=>n.day===day).length})
+    localStorage.smartUsage=JSON.stringify({day,count:0})
+    quota()
+    status.textContent='Доступны две тестовые попытки. Сохранённые конспекты на месте.'
+  }
+  activateTest()
 </script></body></html>
