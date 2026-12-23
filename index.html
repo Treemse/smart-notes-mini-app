@@ -378,14 +378,12 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       prev=p.heading
       out.push(['body',p.s])
     }
-    if(n.cards.length)out.push(['section','Для самопроверки'])
-    n.cards.forEach((c,i)=>out.push(['question',(i+1)+'. '+c.q],['body',c.a]))
     return out
   }
   async function wordFile(n){
     const {zipSync,strToU8}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js')
     const body=outline(n).map(([role,text])=>{
-      const size={title:38,meta:19,section:29,question:23,body:23}[role]
+      const size={title:38,meta:19,section:29,body:23}[role]
       const color=role==='meta'?'68657B':role==='body'?'20202B':'5534A5'
       return '<w:p><w:pPr>'+(role==='body'?'':'<w:keepNext/>')+'<w:spacing w:after="170" w:line="320" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'+(['body','meta'].includes(role)?'':'<w:b/>')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t>'+escapeHtml(text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,''))+'</w:t></w:r></w:p>'
     }).join('')
