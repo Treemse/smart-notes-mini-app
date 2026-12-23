@@ -768,7 +768,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       const today=days[6],max=Math.max(1,...days.map(d=>d.users))
       const columns=days.map(d=>'<div><b>'+d.users+'</b><i style="height:'+Math.max(2,54*d.users/max)+'px"></i>'+fmt(d.day)+'</div>').join('')
       const row=(name,key)=>'<tr><td>'+name+'</td><td>'+today[key]+'</td><td>'+all[key]+'</td></tr>'
-      $('figures').innerHTML='<table><tr><th>Показатель</th><th>Сегодня</th><th>Всего</th></tr>'+row('Пользователи','users')+row('Конспекты','notes')+row('Выжимки в чате','briefs')+'</table><h3>Активные за 7 дней</h3><div id="bars">'+columns+'</div><p class="small">По дням · МСК · с '+fmt(all.since)+'.'+all.since.slice(0,4)+'<br>Учитываются открытия приложения и сообщения боту, включая твои. Один аккаунт за день считается один раз.</p>'
+      $('figures').innerHTML='<table><tr><th>Показатель</th><th>Сегодня</th><th>Всего</th></tr>'+row('Пользователи','users')+row('Конспекты','notes')+row('Выжимки в чате','briefs')+'<tr><td>PRO-подписки</td><td>0</td><td>0</td></tr>'+'</table><h3>Активные за 7 дней</h3><div id="bars">'+columns+'</div><p class="small">По дням · МСК · с '+fmt(all.since)+'.'+all.since.slice(0,4)+'<br>Учитываются открытия приложения и сообщения боту, включая твои. Один аккаунт за день считается один раз.</p>'
       $('admin').hidden=false
       if(event==='open'&&tg.initDataUnsafe?.start_param?.startsWith('stats_'))$('admin').open=true
     }catch{if(event==='refresh')$('refreshStats').textContent='Повторить обновление'}
