@@ -55,7 +55,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 #original{margin:8px 0 16px;font-size:14px}#original summary{padding:10px;color:var(--muted)}#original:not([open]) summary{list-style:none;color:var(--accent)}
 #original summary::-webkit-details-marker{display:none}#reader[hidden],#editor[hidden]{display:none}
 #original:not([open]) > :not(summary){display:none}
-.reading{font-size:16px;line-height:1.6;border-bottom:1px solid var(--line);padding-bottom:6px}.reading p{margin:14px 0}.reading strong,.exports summary{color:var(--accent)}.exports{text-align:left}.exports .row{margin-top:10px}
+.reading{font-size:16px;line-height:1.6;border-bottom:1px solid var(--line);padding-bottom:6px}.reading p{margin:14px 0}.reading strong{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -410,29 +410,58 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     }
     return out
   }
-  async function wordFile(n){
-    const {zipSync,strToU8}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js')
+  // DOCX — архив из трёх XML-файлов. Собираем без сети прямо при нажатии.
+  function packWord(entries){
+    const files=[],directory=[]
+    let offset=0
+    const u16=x=>[x&255,x>>>8&255],u32=x=>[...u16(x),...u16(x>>>16)]
+    const bytes=s=>new TextEncoder().encode(s)
+    for(const [path,xml] of Object.entries(entries)){
+      const name=bytes(path),data=bytes(xml)
+      let crc=-1
+      for(const b of data){
+        crc^=b
+        for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+      }
+      const fields=[20,0,0,0,0,0,0,0,33,0,...u32(~crc),...u32(data.length),...u32(data.length),...u16(name.length),0,0]
+      const head=new Uint8Array([80,75,3,4,...fields,...name])
+      files.push(head,data)
+      directory.push(80,75,1,2,20,0,...fields,0,0,0,0,0,0,0,0,0,0,...u32(offset),...name)
+      offset+=head.length+data.length
+    }
+    const count=u16(files.length/2)
+    return new Blob([...files,new Uint8Array([...directory,80,75,5,6,0,0,0,0,...count,...count,...u32(directory.length),...u32(offset),0,0])],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})
+  }
+  function wordFile(n){
     const body=outline(n).map(([role,text])=>{
       const size={title:38,meta:19,section:29,body:23}[role]
       const color=role==='meta'?'68657B':role==='body'?'20202B':'5534A5'
       return '<w:p><w:pPr>'+(role==='body'?'':'<w:keepNext/>')+'<w:spacing w:after="170" w:line="320" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'+(['body','meta'].includes(role)?'':'<w:b/>')+'<w:color w:val="'+color+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t>'+escapeHtml(text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,''))+'</w:t></w:r></w:p>'
     }).join('')
-    const data=zipSync({
-      '[Content_Types].xml':strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
-      '_rels/.rels':strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
-      'word/document.xml':strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>')
+    return packWord({
+      '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+      '_rels/.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+      'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>'
     })
-    return new Blob([data],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})
   }
-  async function exportNote(n,format='txt'){
+  async function exportNote(n){
     try{
-      const file=format==='docx'?await wordFile(n):new Blob(['\uFEFF',outline(n).map(row=>row[1]).join('\n\n')],{type:'text/plain;charset=utf-8'})
+      const blob=wordFile(n),name=(titleOf(n).replace(/[\\/:*?"<>|]/g,'_').slice(0,90).trim()||'Конспект')+'.docx'
+      if(/android|ios/i.test(tg?.platform||'')||/Android|iPhone|iPad/i.test(navigator.userAgent)||navigator.maxTouchPoints>1){
+        try{
+          const payload={files:[new File([blob],name,{type:blob.type})]}
+          if(navigator.share&&navigator.canShare?.(payload)){
+            await navigator.share(payload)
+            return
+          }
+        }catch(e){if(e.name==='AbortError')return}
+      }
       const link=document.createElement('a')
-      link.href=URL.createObjectURL(file)
-      link.download=titleOf(n).replace(/[\\/:*?"<>|]/g,'_').slice(0,90)+'.'+format
+      link.href=URL.createObjectURL(blob)
+      link.download=name
       document.body.append(link);link.click();link.remove()
-      setTimeout(()=>URL.revokeObjectURL(link.href),30000)
-    }catch{alert('Файл не создан. Проверь интернет или выбери TXT.')}
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    }catch{alert('Не удалось создать файл. Открой конспект заново в разделе «Мои конспекты» и повтори попытку.')}
   }
   function bodyHTML(n){
     let prev=''
@@ -445,7 +474,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       return h+'<p>'+line+'</p>'
     }).join('')
   }
-  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">${n.ai?'ИИ · ':''}Сохранено в «Мои конспекты»</p><details class="exports"><summary>Скачать конспект</summary><div class="row"><button id="word" class="secondary">Word · DOCX</button><button class="secondary" id="download">Текст · TXT</button></div></details><div class="reading">${bodyHTML(n)}</div><h3>Для повторения</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('word').onclick=()=>exportNote(n,'docx');$('download').onclick=()=>exportNote(n);study(n);window.scrollTo(0,0)}
+  function renderNote(n,origin='create'){showTab('create');originTab=origin;editor.hidden=true;reader.hidden=false;tg?.BackButton.show();result.innerHTML=`<div class="card"><h2>${escapeHtml(titleOf(n))}</h2><p class="muted">${n.ai?'ИИ · ':''}Сохранено в «Мои конспекты»</p><button id="download" class="primary">Скачать конспект</button><div class="reading">${bodyHTML(n)}</div><h3>Для повторения</h3><p id="progress"></p><div id="deck">${n.cards.map((c,i)=>`<button class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flash-inner"><div class="flash-front"><div class="flash-label">Вопрос · нажмите, чтобы перевернуть</div><b>${escapeHtml(c.q)}</b></div><div class="flash-back"><div class="flash-label">Ответ</div>${escapeHtml(c.a)}</div></div></button><div class="row"><button class="secondary" data-know="${i}">Знаю</button><button class="secondary" data-repeat="${i}">Повторить</button></div>`).join('')}</div><button id="restart" class="secondary">Начать заново</button></div>`;result.dataset.id=n.id;$('download').onclick=()=>exportNote(n);study(n);window.scrollTo(0,0)}
   function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
   const normalize=s=>s.toLowerCase().replace(/ё/g,'е')
   $('findNote').oninput=renderNotes
@@ -512,7 +541,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
         filter.value=''
         save(fresh)
       })
-      action('Скачать Word',()=>exportNote(n,'docx'))
+      action('Скачать конспект',()=>exportNote(n))
       action('Переименовать',()=>{
         const name=prompt('Название конспекта',titleOf(n))?.trim()
         if(!name)return
