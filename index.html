@@ -431,7 +431,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       $('stopJob').hidden=true
       try{
         const normalized=input.replace(/\s+/g,' ')
-        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode($('sizeNote').value+' '+normalized))
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('chapters-v1 '+$('sizeNote').value+' '+normalized))
         fingerprint=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
       }catch{}finally{lock(false)}
       const prior=fingerprint&&read().find(n=>n.day===day&&n.fingerprint===fingerprint)
@@ -448,8 +448,8 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       
       lock(true)
       $('stopJob').hidden=true
-      status.textContent=input.length>26000?'Читаю материал по частям…':'Составляю конспект и карточки…'
-      const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),120000)
+      status.textContent=input.length>8500?'Составляю конспект по разделам. Это может занять несколько минут…':'Составляю конспект и карточки…'
+      const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),240000)
       try{
         const r=await fetch('https://ymkonspekt-menu.ivanlate123.workers.dev/note',{
           method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg.initData},
