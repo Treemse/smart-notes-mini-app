@@ -386,7 +386,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     attachment.hidden=false
     original.open=false
     $('sourceLabel').textContent='Посмотреть исходный текст'
-    status.textContent=sourceText.value.trim().length<80?'Мало текста. Добавь материал до 80 знаков.':tg?.initData&&sourceText.value.trim().length>30000?'В материале '+sourceText.value.trim().length+' знаков. Выбери фрагмент до 30 000.':file.type?.startsWith('image/')?'Проверь распознанный текст перед отправкой.':''
+    status.textContent=sourceText.value.trim().length<80?'Мало текста. Добавь материал до 80 знаков.':tg?.initData&&sourceText.value.trim().length>180000?'В материале '+sourceText.value.trim().length+' знаков. Выбери фрагмент до 180 000.':file.type?.startsWith('image/')?'Проверь распознанный текст перед отправкой.':''
   }
   original.ontoggle=()=>{if(original.open&&attachment.hidden)sourceText.focus()}
   function replaceSource(){
@@ -417,13 +417,13 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const offset=pass.day===day?pass.previous:0
     return Math.max(0,counter.day===day?counter.count:0,list.filter(n=>n.day===day).length-offset)
   }
-  if(tg?.initData)$('limits').innerHTML='Текст и PDF · 80–30 000 знаков<br>Фото до 20 МБ · аудио до 10 мин и 50 МБ'
+  if(tg?.initData)$('limits').innerHTML='Текст и PDF · 80–180 000 знаков<br>Фото до 20 МБ · аудио до 10 мин и 50 МБ'
   $('privacyAI').textContent=tg?.initData?'Текст отправится в Cloudflare Workers AI. Удали личные данные перед отправкой.':'В браузере текст обрабатывается на устройстве. Для ИИ открой приложение в Telegram.'
   makeBtn.onclick=async()=>{
     if(makeBtn.disabled)return
     const input=sourceText.value.trim(),day=new Date().toDateString(),list=read(),count=used(day,list)
     if(input.length<80){original.open=true;return status.textContent='Нужно минимум 80 знаков. Сейчас '+input.length+'.'}
-    if(tg?.initData&&input.length>30000){original.open=true;return status.textContent='Выбери фрагмент до 30 000 знаков. Лимит не списан.'}
+    if(tg?.initData&&input.length>180000){original.open=true;return status.textContent='Выбери фрагмент до 180 000 знаков. Лимит не списан.'}
     let fingerprint
     if(tg?.initData&&crypto.subtle){
       if(makeBtn.disabled)return
@@ -448,8 +448,8 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       
       lock(true)
       $('stopJob').hidden=true
-      status.textContent='Составляю конспект и карточки…'
-      const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),60000)
+      status.textContent=input.length>26000?'Читаю материал по частям…':'Составляю конспект и карточки…'
+      const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),120000)
       try{
         const r=await fetch('https://ymkonspekt-menu.ivanlate123.workers.dev/note',{
           method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg.initData},
