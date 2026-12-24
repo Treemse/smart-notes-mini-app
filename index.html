@@ -419,6 +419,70 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   }
   if(tg?.initData)$('limits').innerHTML='Текст и PDF · 80–180 000 знаков<br>Фото до 20 МБ · аудио до 10 мин и 50 МБ'
   $('privacyAI').textContent=tg?.initData?'Текст отправится в Cloudflare Workers AI. Удали личные данные перед отправкой.':'В браузере текст обрабатывается на устройстве. Для ИИ открой приложение в Telegram.'
+function sections(text,size){
+ const count=Math.min(size===12?10:7,Math.ceil(text.length/(size===12?5200:8500)))
+ const parts=[]
+ for(let i=count;i>1;i--){
+   const target=Math.round(text.length/i)
+   const range=Math.min(1000,Math.floor(target/5))
+   const window=text.slice(target-range,target+range)
+   let cut=target,best=Infinity
+   for(const m of window.matchAll(/\n+|[.!?]\s+|\s+/g)){
+     const pos=target-range+m.index+m[0].length
+     const score=Math.abs(target-pos)+(m[0].includes('\n')?0:/[.!?]/.test(m[0])?range/2:range)
+     if(score<best){best=score;cut=pos}
+   }
+   if(/[\uD800-\uDBFF]/.test(text[cut-1]))cut--
+   parts.push(text.slice(0,cut))
+   text=text.slice(cut)
+ }
+ return [...parts,text]
+}
+
+// Пока форма открыта, сохраняем успешно обработанные части только в памяти.
+let pendingNote
+async function requestNote(input,size){
+ const parts=size===3?[input]:sections(input,size)
+ if(pendingNote?.input!==input||pendingNote.size!==size)pendingNote={input,size,notes:[]}
+ const notes=pendingNote.notes
+ for(let i=0;i<parts.length;i++){
+   if(notes[i])continue
+   for(let attempt=0;attempt<2;attempt++){
+     const progress=parts.length>1?'Часть '+(i+1)+' из '+parts.length+'. ':''
+     status.textContent=progress+(attempt?'Повторяю запрос…':'Составляю конспект и карточки…')
+     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),95000)
+     let error
+     try{
+       const r=await fetch('https://ymkonspekt-menu.ivanlate123.workers.dev/note',{
+         method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg.initData},
+         body:JSON.stringify({text:parts[i],size,chapter:parts.length>1}),signal:abort.signal
+       })
+       if(!r.ok)throw Error(String(r.status))
+       const note=await r.json()
+       if(!note?.summary||!note.points?.length||!Array.isArray(note.cards))throw Error('422')
+       notes[i]=note
+       break
+     }catch(e){error=e.name==='AbortError'?'timeout':e.message}
+     finally{clearTimeout(timer)}
+     if(!attempt&&!['403','400','413','507'].includes(error)){
+       await new Promise(resolve=>setTimeout(resolve,error==='429'?6000:1600))
+       continue
+     }
+     const reason=({403:'Открой приложение заново через бота.',400:'Проверь объём текста.',413:'Фрагмент слишком большой.',422:'ИИ вернул неполный или повреждённый ответ.',429:'Слишком много запросов. Подожди минуту.',507:'Исчерпан бесплатный лимит сервиса ИИ.',503:'Сервис ИИ временно недоступен.',timeout:'Время ожидания истекло.'})[error]||(/^\d{3}$/.test(error)?'Ошибка сервера '+error+'.':'Не удалось получить ответ. Проверь соединение.')
+     throw Error(progress+reason+' Попытка не списана.'+(i&&error!=='403'?' Нажми «Сделать конспект» ещё раз, чтобы продолжить с этой части.':' Текст остался в форме.'))
+   }
+ }
+ const seen=new Set()
+ const points=notes.flatMap(n=>n.points).filter(p=>{
+   const key=p.s.toLowerCase().replace(/\s+/g,' ')
+   if(seen.has(key))return false
+   seen.add(key)
+   return true
+ })
+ const cards=notes.flatMap(n=>n.cards.slice(0,1)).concat(notes.flatMap(n=>n.cards.slice(1))).slice(0,12)
+ pendingNote=null
+ return {...notes[0],points,cards,summary:points.map(p=>p.s).join('\n')}
+}
   makeBtn.onclick=async()=>{
     if(makeBtn.disabled)return
     const input=sourceText.value.trim(),day=new Date().toDateString(),list=read(),count=used(day,list)
@@ -448,20 +512,9 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       
       lock(true)
       $('stopJob').hidden=true
-      status.textContent=input.length>8500?'Составляю конспект по разделам. Это может занять несколько минут…':'Составляю конспект и карточки…'
-      const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),240000)
-      try{
-        const r=await fetch('https://ymkonspekt-menu.ivanlate123.workers.dev/note',{
-          method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg.initData},
-          body:JSON.stringify({text:input,size:Number($('sizeNote').value)}),signal:abort.signal
-        })
-        if(r.status===403)return status.textContent='Открой приложение заново через бота.'
-        if(!r.ok)throw Error()
-        data=await r.json()
-        if(!data?.summary||!data.points?.length||!Array.isArray(data.cards))throw Error()
-      }catch{
-        return status.textContent='ИИ не ответил. Текст остался в форме, попытка не списана. Попробуй позже.'
-      }finally{clearTimeout(timeout);lock(false)}
+      try{data=await requestNote(input,Number($('sizeNote').value))}
+      catch(e){return status.textContent=e.message}
+      finally{lock(false)}
     }else data=summarize(input)
     if(!data.summary)return status.textContent='Добавьте несколько полных предложений.'
     const n={id:Date.now(),fingerprint,title:fileName.textContent.replace(/\.[a-z0-9]+$/i,'')||data.points[0]?.heading||data.points.find(p=>p.term)?.term||'Конспект от '+new Date().toLocaleDateString('ru-RU'),date:new Date().toLocaleString('ru-RU'),day,...data}
