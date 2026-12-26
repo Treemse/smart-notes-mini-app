@@ -76,10 +76,10 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 
 <div class="card" id="editor">
 <div class="sources">
-<label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4"/></svg>PDF / фото<input id="pdfInput" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+<label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4"/></svg>Файлы<input id="pdfInput" type="file" accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/pdf,image/jpeg,image/png,image/webp"></label>
 <label class="drop" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4 M7 6v12 M12 2v20 M17 6v12 M21 10v4"/></svg>Аудио<input id="audioInput" type="file" accept="audio/*"></label>
 <button id="recordBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4"/></svg>Голос</button></div>
-<p class="small" id="limits">Текст от 80 знаков · фото до 20 МБ<br>Аудио до 10 минут и 50 МБ</p>
+<p class="small" id="limits">PPT и PPTX до 50 МБ · PDF и текст от 80 знаков<br>Фото до 20 МБ<br>Аудио до 10 минут и 50 МБ</p>
 <div id="voiceMeter" hidden><div><span id="voiceTime">00:00</span><span>10:00</span></div><progress id="voiceBar" aria-label="Длительность записи" value="0" max="600"></progress></div>
 
 <div id="attachment" hidden><div><strong id="fileName"></strong><small id="meta"></small></div><button id="removeSource" aria-label="Убрать материал">×</button></div>
@@ -89,11 +89,11 @@ article.card{position:relative}article details{text-align:right;margin:0}article
 
 <textarea id="sourceText" placeholder="Вставь текст лекции или выбери файл выше"></textarea></details>
 <div class="small" id="privacyAI"></div>
-<label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Нужно ли что-то устанавливать?</summary><p>Нет. Для PDF с текстом и вставленного текста достаточно интернета. Для фото и речи приложение само загрузит распознавание. В первый раз лучше использовать Wi-Fi. Звук остаётся на устройстве. Если телефон не справляется, вставь текст.</p></details>
+<label class="compact">Объём<select id="sizeNote"><option value="3">Кратко</option><option value="7" selected>Обычно</option><option value="12">Подробно</option></select></label>      <div class="status" id="status" role="status"></div><button hidden id="stopJob" class="secondary">Отменить</button><button class="primary" id="makeBtn">Сделать конспект</button><div class="quota"><span id="remaining"></span></div><details class="small"><summary>Нужно ли что-то устанавливать?</summary><p>Нет. Для PPT, PPTX, PDF с текстом и вставленного текста достаточно интернета. Для фото и речи приложение само загрузит распознавание. В первый раз лучше использовать Wi-Fi. Звук остаётся на устройстве. Если телефон не справляется, вставь текст.</p></details>
     </div><section id="reader" hidden><button class="secondary" id="returnBtn">← Назад</button><div id="result"></div><div class="card" id="quiz" hidden aria-live="polite"></div></section>
   </section>
   <section id="notes" class="tab"><h2>Мои конспекты</h2><p class="small">Конспекты хранятся на этом устройстве. Скачай важные в Word до очистки данных.</p><input id="findNote" type="search" placeholder="Поиск по названию, тексту и карточкам" aria-label="Поиск по конспектам"><label class="compact">Предмет<select id="subject"><option value="">Все</option></select></label><div id="notesList"></div></section>
-<section id="plans" class="tab"><h2>Тарифы</h2><div class="card" id="planInfo"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF и аудио<br>Карточки для повторения</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт DOCX доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
+<section id="plans" class="tab"><h2>Тарифы</h2><div class="card" id="planInfo"><h3>Бесплатный · 0 ₽</h3><span class="muted">Ваш тариф</span><p>2 конспекта в день · PDF, PowerPoint и аудио<br>Карточки для повторения</p></div><div class="card pro"><h2>PRO</h2><p>Безлимитное создание конспектов в приложении.</p><button class="primary" disabled>Скоро · Telegram Stars</button><p class="small">Продажи ещё не открыты. Цена появится перед запуском.</p></div><p class="small">Экспорт DOCX доступен всем. Короткая выжимка в чате не расходует лимит приложения.</p></section>
 <footer class="small" style="text-align:center;margin:20px auto">
 <details id="feedback" hidden>
 <summary style="cursor:pointer;color:var(--accent);padding:12px">Оставить отзыв</summary>
@@ -251,7 +251,121 @@ article.card{position:relative}article details{text-align:right;margin:0}article
       status.textContent='Проверь распознанный текст перед созданием конспекта.'
     }finally{await worker?.terminate()}
   }
-  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!replaceSource()){pdfInput.value='';return}lock(true);$('stopJob').hidden=true;const before=sourceText.value;status.textContent='Извлекаю текст из PDF…';try{if(f.type.startsWith("image/")){await photoText(f);if(sourceText.value!==before)attached(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n'}if(!out.trim()){status.textContent='В PDF нет текстового слоя. Загрузи снимок страницы через «PDF / фото».';return}sourceText.value=out;attached(f,pdf.numPages)}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
+  // Подключаем только библиотеку нужного формата и проверяем её контрольную сумму.
+  async function presentationLibrary(legacy){
+    const name=legacy?'CFB':'fflate'
+    if(!window[name])await new Promise((resolve,reject)=>{
+      const s=document.createElement('script')
+      s.crossOrigin='anonymous'
+      s.integrity=legacy?'sha384-peTByNpmIz2Wq5hOZJ3dZmZP4MJ6ZXwF9dZ3R8kW7/C6bMWdHEME3on5mt9DH7d5':'sha384-DT0Ls0mO7JmjTnT+oBuMhEJzYJO1zUqzuuMXNdnOmOQRIpN2BgSjvBV/j50NngIT'
+      s.src='https://cdn.jsdelivr.net/npm/'+(legacy?'cfb@1.2.2/dist/cfb.min.js':'fflate@0.8.2/umd/index.js')
+      s.onload=resolve
+      s.onerror=()=>reject(Error('Не удалось загрузить модуль PowerPoint. Проверь интернет.'))
+      document.head.append(s)
+    })
+    return window[name]
+  }
+  function modernSlides(bytes,lib){
+    let total=0
+    const files=lib.unzipSync(bytes,{filter:f=>{
+      if(!/^ppt\/(slides\/slide\d+\.xml|presentation\.xml|_rels\/presentation\.xml\.rels)$/i.test(f.name))return false
+      total+=f.originalSize
+      if(total>32000000||f.originalSize>8000000)throw Error('Слишком большая презентация. Раздели её на части.')
+      return true
+    }})
+    const xml=path=>{
+      if(!files[path])throw Error()
+      const doc=new DOMParser().parseFromString(new TextDecoder().decode(files[path]),'application/xml')
+      if(doc.querySelector('parsererror'))throw Error()
+      return doc
+    }
+    const nodes=(el,name)=>Array.from(el.getElementsByTagNameNS('*',name))
+    const links=new Map(nodes(xml('ppt/_rels/presentation.xml.rels'),'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]))
+    return nodes(xml('ppt/presentation.xml'),'sldId').map(id=>{
+      const key=Array.from(id.attributes).find(a=>a.localName==='id'&&a.namespaceURI)?.value
+      const path=(links.get(key)||'').replace(/^\/?ppt\//,'')
+      if(!/^slides\/slide\d+\.xml$/i.test(path))throw Error()
+      return nodes(xml('ppt/'+path),'p').map(p=>nodes(p,'t').map(t=>t.textContent).join('')).join('\n').trim()
+    })
+  }
+  // В старом PPT читаем актуальный список слайдов, без удалённых версий и заметок.
+  function binarySlides(bytes,lib){
+    const file=lib.read(bytes,{type:'array'})
+    const stream=name=>new Uint8Array(lib.find(file,'/'+name).content)
+    const data=stream('PowerPoint Document'),user=stream('Current User')
+    const view=new DataView(data.buffer,data.byteOffset,data.length)
+    const u32=i=>view.getUint32(i,true),u16=i=>view.getUint16(i,true)
+    function record(i,max=data.length){
+      if(!Number.isInteger(i)||i<0||i+8>max)throw Error()
+      const end=i+8+u32(i+4)
+      if(end>max)throw Error()
+      return {type:u16(i+2),flags:u16(i),start:i+8,end}
+    }
+    function* children(r){
+      for(let pos=r.start;pos<r.end;){
+        const item=record(pos,r.end)
+        yield item
+        pos=item.end
+      }
+    }
+    let edit=new DataView(user.buffer,user.byteOffset,user.length).getUint32(16,true),root
+    const offsets=new Map(),seen=new Set()
+    while(edit){
+      if(seen.has(edit)||seen.size>1000)throw Error()
+      seen.add(edit)
+      const r=record(edit)
+      if(r.type!==4085)throw Error()
+      root??=u32(r.start+16)
+      const dir=record(u32(r.start+12))
+      for(let i=dir.start;i<dir.end;){
+        const entry=u32(i);i+=4
+        for(let j=0;j<(entry>>>20);j++,i+=4){
+          const id=(entry&0xfffff)+j
+          if(!offsets.has(id))offsets.set(id,u32(i))
+        }
+      }
+      edit=u32(r.start+8)
+    }
+    const doc=record(offsets.get(root))
+    const list=Array.from(children(doc)).find(r=>r.type===4080&&(r.flags>>>4)===0)
+    const slides=[]
+    const decode=r=>new TextDecoder(r.type===4000?'utf-16le':'latin1').decode(data.subarray(r.start,r.end)).replace(/[\r\v]/g,'\n').trim()
+    function shapeText(r,out,depth=0){
+      if(depth>32)throw Error()
+      for(const c of children(r)){
+        if(c.type===4000||c.type===4008)out.push(decode(c))
+        else if((c.flags&15)===15||c.type===0xf00d)shapeText(c,out,depth+1)
+      }
+    }
+    for(const r of children(list)){
+      if(r.type===1011)slides.push({id:u32(r.start),lines:[]})
+      else if((r.type===4000||r.type===4008)&&slides.length)slides.at(-1).lines.push(decode(r))
+    }
+    return slides.map(({id,lines})=>{
+      const slide=record(offsets.get(id))
+      for(const c of children(slide))if(c.type===1036)shapeText(c,lines)
+      return [...new Set(lines)].join('\n').trim()
+    })
+  }
+  async function importPowerPoint(f){
+    if(f.size>50000000)return status.textContent='Выбери презентацию до 50 МБ.'
+    status.textContent='Читаю слайды…'
+    try{
+      const bytes=new Uint8Array(await f.arrayBuffer()),old=bytes[0]===208&&bytes[1]===207
+      if(!old&&!(bytes[0]===80&&bytes[1]===75))throw Error()
+      const lib=await presentationLibrary(old)
+      const slides=old?binarySlides(bytes,lib):modernSlides(bytes,lib)
+      const filled=slides.filter(Boolean)
+      if(!filled.length)return status.textContent='На слайдах нет доступного текста. Загрузи фото нужного слайда.'
+      sourceText.value=filled.join('\n\n')
+      attached(f,slides.length)
+      if(filled.length<slides.length)status.textContent+=' Без текста — '+(slides.length-filled.length)+' из '+slides.length+'. Изображения не распознаны.'
+    }catch(e){
+      status.textContent=/^(Не удалось загрузить модуль|Слишком большая)/.test(e.message)?e.message:'Не удалось прочитать презентацию. Сохрани её в PPTX без пароля или экспортируй в PDF.'
+    }
+  }
+
+  pdfInput.onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!replaceSource()){pdfInput.value='';return}lock(true);$('stopJob').hidden=true;const before=sourceText.value;status.textContent='Извлекаю текст из PDF…';try{if(/\.pptx?$/i.test(f.name)||/powerpoint|presentationml/i.test(f.type)){await importPowerPoint(f);return}if(f.type.startsWith("image/")){await photoText(f);if(sourceText.value!==before)attached(f);return}const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let out='';for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();out+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n'}if(!out.trim()){status.textContent='В PDF нет текстового слоя. Загрузи снимок страницы через «Файлы».';return}sourceText.value=out;attached(f,pdf.numPages)}catch(e){status.textContent=f.type.startsWith("image/")?'Не удалось прочитать фото. Проверь интернет и выбери JPG или PNG до 20 МБ.':'Не удалось прочитать PDF. Попробуйте вставить текст вручную.'}finally{lock(false);pdfInput.value=""}};
   // Модель работает в отдельном потоке. Звук остаётся на устройстве.
   function speechWorker(){
     let model
@@ -382,7 +496,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
   function attached(file,pages){
     const size=file.size>=1048576?(file.size/1048576).toLocaleString('ru',{maximumFractionDigits:1})+' МБ':Math.ceil(file.size/1024)+' КБ'
     fileName.textContent=file.name
-    $('meta').textContent=(pages?pages+' стр. · ':'')+size+' · Готово'
+    $('meta').textContent=(pages?pages+(/\.pptx?$/i.test(file.name)?' слайд. · ':' стр. · '):'')+size+' · Готово'
     attachment.hidden=false
     original.open=false
     $('sourceLabel').textContent='Посмотреть исходный текст'
@@ -417,7 +531,7 @@ article.card{position:relative}article details{text-align:right;margin:0}article
     const offset=pass.day===day?pass.previous:0
     return Math.max(0,counter.day===day?counter.count:0,list.filter(n=>n.day===day).length-offset)
   }
-  if(tg?.initData)$('limits').innerHTML='Текст и PDF · 80–180 000 знаков<br>Фото до 20 МБ · аудио до 10 мин и 50 МБ'
+  if(tg?.initData)$('limits').innerHTML='Текст и PDF · 80–180 000 знаков<br>PPT и PPTX до 50 МБ · до 180 000 знаков<br>Фото до 20 МБ · аудио до 10 мин и 50 МБ'
   $('privacyAI').textContent=tg?.initData?'Текст отправится в Cloudflare Workers AI. Удали личные данные перед отправкой.':'В браузере текст обрабатывается на устройстве. Для ИИ открой приложение в Telegram.'
 function sections(text,size){
  const count=Math.min(size===12?10:7,Math.ceil(text.length/(size===12?5200:8500)))
